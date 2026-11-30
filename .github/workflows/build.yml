@@ -31,3 +31,19 @@ jobs:
 
     - name: Test
       run: dotnet test ConfigurableReader.slnx --configuration Release --no-build --verbosity normal
+
+    # Build the release packages too (not published), so packaging breaks show up here
+    # instead of on release day.
+    - name: Check Windows installer builds
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        dotnet publish src/ConfigurableReader/ConfigurableReader.csproj -c Release -r win-x64 --self-contained true -o publish
+        ./packaging/windows/build-installer.ps1 -PublishDir publish -Version 0.0.0-ci -OutDir dist -InstallInnoSetup
+
+    - name: Check Linux packages build (.deb and AppImage)
+      if: runner.os == 'Linux'
+      run: |
+        dotnet publish src/ConfigurableReader/ConfigurableReader.csproj -c Release -r linux-x64 --self-contained true -o publish
+        bash packaging/linux/build-deb.sh publish 0.0.0-ci dist
+        bash packaging/linux/build-appimage.sh publish 0.0.0-ci dist

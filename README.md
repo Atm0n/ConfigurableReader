@@ -114,7 +114,7 @@ All keyboard shortcuts can be rebound with <kbd>K</kbd>. Speed Reading (bold wor
 
 > [!TIP]
 > **Linux Gamepad Setup:**
-> By default, Linux restricts access to raw HID device nodes (`/dev/hidraw*`) to root. To allow regular users to use gamepads with ConfigurableReader without root privileges, install the included udev rule:
+> By default, Linux restricts access to raw HID device nodes (`/dev/hidraw*`) to root. The `.deb` package installs the needed udev rule for you. With the AppImage or the zip, install it once yourself:
 > ```bash
 > sudo cp packaging/linux/99-configurable-reader.rules /etc/udev/rules.d/
 > sudo udevadm control --reload-rules && sudo udevadm trigger
@@ -124,18 +124,26 @@ All keyboard shortcuts can be rebound with <kbd>K</kbd>. Speed Reading (bold wor
 
 ## 📥 Installation
 
-Download the latest build for your platform from the [Releases page](https://github.com/Atm0n/ConfigurableReader/releases/latest). Builds are self-contained, so no .NET installation is needed.
+Download the latest release for your platform from the [Releases page](https://github.com/Atm0n/ConfigurableReader/releases/latest). Everything is self-contained, so no .NET installation is needed.
 
-| Platform | File | How to run |
+| Platform | Recommended download | How to install |
 | :--- | :--- | :--- |
-| Windows | `ConfigurableReader-Windows-x64.zip` | Extract and run `ConfigurableReader.exe` |
-| Linux | `ConfigurableReader-Linux-x64.zip` | Extract and run `./ConfigurableReader` |
+| Windows | `ConfigurableReader-Setup-<version>-x64.exe` | Run the installer. No administrator rights needed; it adds a Start menu entry. |
+| Ubuntu / Debian | `configurablereader_<version>_amd64.deb` | `sudo apt install ./configurablereader_<version>_amd64.deb` (or double-click it). Adds a menu entry, the `configurablereader` command and gamepad permissions. |
+| Any Linux | `ConfigurableReader-<version>-x86_64.AppImage` | `chmod +x` it and run it. Nothing to install. |
 | macOS (Apple Silicon) | `ConfigurableReader-macOS-arm64.zip` | Extract and run `./ConfigurableReader` |
 | macOS (Intel) | `ConfigurableReader-macOS-x64.zip` | Extract and run `./ConfigurableReader` |
 
+Portable `.zip` builds for Windows and Linux are also attached to every release.
+
+**Uninstalling:**
+- **Windows:** *Settings → Apps → ConfigurableReader → Uninstall*. It asks whether to also delete your library, settings, covers and logs, for a completely clean removal.
+- **Ubuntu / Debian:** `sudo apt purge configurablereader`, then `rm -rf ~/.config/ConfigurableReader` to also delete your data.
+- **AppImage / zip:** delete the file or folder, and `~/.config/ConfigurableReader` (Linux/macOS) or `%APPDATA%\ConfigurableReader` (Windows) for your data.
+
 > [!NOTE]
 > The builds are not code-signed.
-> - **Windows:** SmartScreen may warn on first launch. Choose *More info → Run anyway*.
+> - **Windows:** SmartScreen may warn when you run the installer. Choose *More info → Run anyway*.
 > - **macOS:** Gatekeeper blocks downloaded binaries. Clear the quarantine flag on the extracted folder first:
 >   ```bash
 >   xattr -dr com.apple.quarantine ./ConfigurableReader-macOS-arm64

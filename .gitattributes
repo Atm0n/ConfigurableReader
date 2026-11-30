@@ -61,3 +61,10 @@
 #*.PDF   diff=astextplain
 #*.rtf   diff=astextplain
 #*.RTF   diff=astextplain
+
+###############################################################################
+# Linux packaging files must keep LF line endings (shell scripts break with CRLF).
+###############################################################################
+*.sh       text eol=lf
+*.desktop  text eol=lf
+*.rules    text eol=lf

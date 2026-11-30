@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=ConfigurableReader
+GenericName=Book Reader
+GenericName[es]=Lector de libros
+GenericName[ca]=Lector de llibres
+Comment=Hands-free, configurable reader for EPUB, PDF, Word, Markdown and web articles
+Comment[es]=Lector configurable y manos libres para EPUB, PDF, Word, Markdown y artículos web
+Comment[ca]=Lector configurable i mans lliures per a EPUB, PDF, Word, Markdown i articles web
+Exec=configurablereader
+Icon=configurablereader
+Terminal=false
+Categories=Office;Viewer;
+Keywords=ebook;reader;epub;pdf;speed reading;rsvp;

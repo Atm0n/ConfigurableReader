@@ -40,6 +40,17 @@ jobs:
     - name: Publish
       run: dotnet publish src/ConfigurableReader/ConfigurableReader.csproj -c Release -r ${{ matrix.rid }} --self-contained true -o ./publish
 
+    - name: Build Windows installer (Inno Setup)
+      if: matrix.os == 'windows-latest'
+      shell: pwsh
+      run: ./packaging/windows/build-installer.ps1 -PublishDir publish -Version $env:GITHUB_REF_NAME -OutDir dist -InstallInnoSetup
+
+    - name: Build Linux packages (.deb and AppImage)
+      if: matrix.os == 'ubuntu-latest'
+      run: |
+        bash packaging/linux/build-deb.sh publish "$GITHUB_REF_NAME" dist
+        bash packaging/linux/build-appimage.sh publish "$GITHUB_REF_NAME" dist
+
     - name: Zip Output (Windows)
       if: matrix.os == 'windows-latest'
       run: Compress-Archive -Path ./publish/* -DestinationPath ./${{ matrix.archive_name }}
@@ -54,7 +65,10 @@ jobs:
     - name: Create GitHub Release
       uses: softprops/action-gh-release@v3
       with:
-        files: ${{ matrix.archive_name }}
+        # Installers/packages land in dist/ (Windows installer; Linux .deb and AppImage).
+        files: |
+          ${{ matrix.archive_name }}
+          dist/*
         draft: false
         prerelease: false
       env:
