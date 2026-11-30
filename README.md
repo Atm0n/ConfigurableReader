@@ -6,6 +6,25 @@
 
 A modern, highly customizable desktop reading application built with [.NET 11](https://dotnet.microsoft.com/) and [Avalonia UI](https://github.com/AvaloniaUI/Avalonia). Designed for comfortable, hands-free reading, rapid comprehension, and effortless book management from either your desk or couch.
 
+![The library: a bookshelf of covers with reading progress](docs/screenshots/library.png)
+
+---
+
+## 📸 A Quick Tour
+
+| | |
+| :---: | :---: |
+| ![Continuous scroll mode](docs/screenshots/continuous-scroll.png) | ![Focus ruler mode with the Nord theme](docs/screenshots/focus-ruler-nord.png) |
+| **Continuous Scroll**: the text glides past in a single line at your chosen speed, fading softly at the edges. | **Focus Ruler** (Nord theme): dims everything except the active line. |
+| ![Speed reading with bold word starts in the Sepia theme](docs/screenshots/speed-reading-sepia.png) | ![RSVP mode with the optimal recognition point highlighted](docs/screenshots/rsvp-oled.png) |
+| **Speed Reading** (Warm Sepia theme): bolds the start of each word to guide your eyes. | **RSVP** (OLED Black theme): one word at a time, with the focus letter fixed in place. |
+
+Every setting is one click away in the collapsible **Settings & Controls** drawer (<kbd>S</kbd>):
+
+![Settings and controls drawer](docs/screenshots/settings.png)
+
+<sub>Screenshots show public-domain books and covers from [Standard Ebooks](https://standardebooks.org).</sub>
+
 ---
 
 ## 🌟 Key Features
@@ -30,7 +49,7 @@ A modern, highly customizable desktop reading application built with [.NET 11](h
 - **Instant Resume:** Automatically remembers your exact reading position and progress for every document.
 
 ### 🎨 Themes & Typography Customization
-- **9 Curated Reading Themes:** Dark, Light, Sepia, Nord, Solarized Dark, Dracula, Cyberpunk, Forest, and Monochrome.
+- **Reading Themes:** Dark, Paper / Light, Warm Sepia, OLED Black, Solarized Dark, Nord and High Contrast, or pick any text and background colors (cycle themes with <kbd>T</kbd>).
 - **Full Styling Freedom:** Custom text and background color pickers, font family selector, custom font sizes (including high-accessibility sizing), and edge fade gradient controls.
 - **Zen Mode (<kbd>F11</kbd>, <kbd>Esc</kbd> to exit):** Distraction-free full-screen reading mode that hides toolbars and chrome for pure immersion.
 
@@ -161,7 +180,7 @@ Everything is stored locally in one folder:
 
 To reset the app, close it and delete this folder. ConfigurableReader has no telemetry or accounts. The only network access is fetching web pages you open.
 
-**Portable / custom location:** set the `CONFIGURABLEREADER_DATA_DIR` environment variable to keep all data somewhere else, such as next to the app on a USB drive.
+**Portable / custom location:** start the app with `--data-dir <folder>` (or set the `CONFIGURABLEREADER_DATA_DIR` environment variable) to keep all data somewhere else, such as next to the app on a USB drive.
 
 ---
 
