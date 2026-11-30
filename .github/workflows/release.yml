@@ -51,6 +51,10 @@ jobs:
         bash packaging/linux/build-deb.sh publish "$GITHUB_REF_NAME" dist
         bash packaging/linux/build-appimage.sh publish "$GITHUB_REF_NAME" dist
 
+    - name: Build macOS app (.dmg)
+      if: startsWith(matrix.os, 'macos')
+      run: bash packaging/macos/build-dmg.sh publish "$GITHUB_REF_NAME" "${{ matrix.rid == 'osx-arm64' && 'arm64' || 'x64' }}" dist
+
     - name: Zip Output (Windows)
       if: matrix.os == 'windows-latest'
       run: Compress-Archive -Path ./publish/* -DestinationPath ./${{ matrix.archive_name }}
@@ -65,10 +69,12 @@ jobs:
     - name: Create GitHub Release
       uses: softprops/action-gh-release@v3
       with:
-        # Installers/packages land in dist/ (Windows installer; Linux .deb and AppImage).
+        # Installers/packages land in dist/ (Windows installer; Linux .deb and AppImage; macOS .dmg).
         files: |
           ${{ matrix.archive_name }}
           dist/*
+        # Release notes listing the pull requests and commits since the previous tag.
+        generate_release_notes: true
         draft: false
         prerelease: false
       env:

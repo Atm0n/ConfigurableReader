@@ -47,3 +47,9 @@ jobs:
         dotnet publish src/ConfigurableReader/ConfigurableReader.csproj -c Release -r linux-x64 --self-contained true -o publish
         bash packaging/linux/build-deb.sh publish 0.0.0-ci dist
         bash packaging/linux/build-appimage.sh publish 0.0.0-ci dist
+
+    - name: Check macOS app and .dmg build
+      if: runner.os == 'macOS'
+      run: |
+        dotnet publish src/ConfigurableReader/ConfigurableReader.csproj -c Release -r osx-arm64 --self-contained true -o publish
+        bash packaging/macos/build-dmg.sh publish 0.0.0-ci arm64 dist
