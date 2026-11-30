@@ -89,9 +89,25 @@ public class GamepadService : IDisposable
     /// <summary>
     /// Raised on the UI thread when A, B, Start or Select is newly pressed, regardless of
     /// whether the main window is focused. Modal dialogs use it to close themselves, so they
-    /// don't need to open their own HID device enumeration.
+    /// don't need to open their own HID device enumeration. A handler returns true when it
+    /// closed a dialog; the rest of that press is then swallowed, so closing the end-of-book
+    /// message with A doesn't also start reading again.
     /// </summary>
-    public event Action? DialogDismissRequested;
+    public event Func<bool>? DialogDismissRequested;
+
+    // Set on the UI thread while the actions of a press that closed a dialog are being dispatched.
+    private bool _swallowCurrentPress;
+
+    private bool RaiseDialogDismiss()
+    {
+        bool handled = false;
+        if (DialogDismissRequested == null) return false;
+        foreach (Func<bool> handler in DialogDismissRequested.GetInvocationList())
+        {
+            handled |= handler();
+        }
+        return handled;
+    }
 
     public Func<bool>? IsActive { get; set; }
 
@@ -174,7 +190,12 @@ public class GamepadService : IDisposable
         IList<ControlValue>? changes = null,
         Action<Action>? customDispatcher = null)
     {
-        var dispatch = customDispatcher ?? DispatchToUI;
+        var baseDispatch = customDispatcher ?? DispatchToUI;
+        // Actions of a press that closed a dialog are dropped (see DialogDismissRequested).
+        Action<Action> dispatch = action => baseDispatch(() =>
+        {
+            if (!_swallowCurrentPress) action();
+        });
         var now = DateTime.UtcNow;
 
         bool aPressed = snapshot.AButton;
@@ -208,10 +229,12 @@ public class GamepadService : IDisposable
 
         lock (state)
         {
-            if ((aPressed && !state.AButton) || (bPressed && !state.BButton) ||
-                (startPressed && !state.Start) || (selectPressed && !state.Select))
+            bool dismissPress = (aPressed && !state.AButton) || (bPressed && !state.BButton) ||
+                                (startPressed && !state.Start) || (selectPressed && !state.Select);
+            if (dismissPress)
             {
-                dispatchUnfiltered(() => DialogDismissRequested?.Invoke());
+                // Dispatched in order: dismiss first, then this press's actions, then the reset below.
+                dispatchUnfiltered(() => _swallowCurrentPress = RaiseDialogDismiss());
             }
 
             // Face button: A
@@ -380,6 +403,11 @@ public class GamepadService : IDisposable
             }
             if (!rtIsDown) state.RtBoosted = false;
             state.RtWasDown = rtIsDown;
+
+            if (dismissPress)
+            {
+                dispatchUnfiltered(() => _swallowCurrentPress = false);
+            }
 
             UpdateTriggerTimerState();
         }

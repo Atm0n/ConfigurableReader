@@ -65,9 +65,15 @@ public partial class HtmlBookParser : IBookParser
                 return await DownloadCoverAsync(article.CoverImageUrl);
             }
         }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException)
+        {
+            // Network or file problems are transient: surface them so the caller retries later
+            // instead of remembering "this article has no cover" for days.
+            throw new IOException($"Could not fetch the cover for {filePathOrUrl}", ex);
+        }
         catch
         {
-            // Fallback to null
+            // The page loaded but could not be parsed: treat as having no cover.
         }
         return null;
     }

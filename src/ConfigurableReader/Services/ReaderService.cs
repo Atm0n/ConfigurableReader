@@ -103,8 +103,14 @@ public class ReaderService : IDisposable
         // Check if we need to slide the buffer
         CheckBufferBoundaries();
 
+        // Only stop at the edge we are actually moving toward, and only when that is the direction
+        // the user chose. While eased motion is still carrying the text the old way after a
+        // direction change, reaching an edge just clamps there instead of ending playback.
         bool movingBackward = signedPixels < 0;
-        if (result.eof || _currentPosition >= TotalLength || (movingBackward && _currentPosition <= 0))
+        bool reachedEnd = !movingBackward && (result.eof || _currentPosition >= TotalLength);
+        bool reachedStart = movingBackward && (result.eof || _currentPosition <= 0);
+        bool movingInChosenDirection = movingBackward == _isReversing;
+        if ((reachedEnd || reachedStart) && movingInChosenDirection)
         {
             _isPaused = true;
             if (movingBackward) StartOfBookReached?.Invoke();

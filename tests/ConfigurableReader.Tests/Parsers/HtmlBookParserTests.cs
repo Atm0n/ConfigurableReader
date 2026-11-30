@@ -206,6 +206,20 @@ public class HtmlBookParserTests
         }
     }
 
+    private sealed class OfflineHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            => throw new HttpRequestException("No such host is known.");
+    }
+
+    [Fact]
+    public async Task ExtractCoverImageAsync_WhenOffline_ThrowsSoTheCallerRetriesLater()
+    {
+        var parser = new HtmlBookParser(new HttpClient(new OfflineHandler()));
+
+        await Should.ThrowAsync<IOException>(() => parser.ExtractCoverImageAsync("https://example.com/article"));
+    }
+
     [Fact]
     public async Task ExtractCoverImageAsync_ReturnsSmallCover()
     {

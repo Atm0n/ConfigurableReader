@@ -241,7 +241,7 @@ public class GamepadServiceTests
         using var service = new GamepadService();
         var state = new GamepadDeviceState();
         int dismissCount = 0;
-        service.DialogDismissRequested += () => dismissCount++;
+        service.DialogDismissRequested += () => { dismissCount++; return false; };
 
         var down = button switch
         {
@@ -263,10 +263,43 @@ public class GamepadServiceTests
         using var service = new GamepadService();
         var state = new GamepadDeviceState();
         int dismissCount = 0;
-        service.DialogDismissRequested += () => dismissCount++;
+        service.DialogDismissRequested += () => { dismissCount++; return false; };
 
         service.ProcessInput(state, new GamepadInputSnapshot { XButton = true, YButton = true, LeftBumper = true }, customDispatcher: ExecuteSynchronously);
 
         dismissCount.ShouldBe(0);
+    }
+
+    [Fact]
+    public void PressThatClosesADialog_DoesNotAlsoRunItsNormalAction()
+    {
+        // Closing the end-of-book message with A must not start reading again.
+        using var service = new GamepadService();
+        var state = new GamepadDeviceState();
+        int toggles = 0;
+        service.ToggleStartStopRequested += () => toggles++;
+        service.DialogDismissRequested += () => true; // a dialog was open and closed
+
+        service.ProcessInput(state, new GamepadInputSnapshot { AButton = true }, customDispatcher: ExecuteSynchronously);
+
+        toggles.ShouldBe(0);
+    }
+
+    [Fact]
+    public void PressWithNoDialogOpen_RunsItsNormalAction_AndLaterPressesAreNotSwallowed()
+    {
+        using var service = new GamepadService();
+        var state = new GamepadDeviceState();
+        int toggles = 0;
+        bool dialogOpen = true;
+        service.ToggleStartStopRequested += () => toggles++;
+        service.DialogDismissRequested += () => { bool closed = dialogOpen; dialogOpen = false; return closed; };
+
+        service.ProcessInput(state, new GamepadInputSnapshot { AButton = true }, customDispatcher: ExecuteSynchronously);
+        service.ProcessInput(state, new GamepadInputSnapshot(), customDispatcher: ExecuteSynchronously);
+        state.LastAButtonTime = DateTime.MinValue; // step past the debounce window
+        service.ProcessInput(state, new GamepadInputSnapshot { AButton = true }, customDispatcher: ExecuteSynchronously);
+
+        toggles.ShouldBe(1); // first press closed the dialog, second one toggled
     }
 }

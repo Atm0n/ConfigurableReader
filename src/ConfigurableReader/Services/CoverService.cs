@@ -80,7 +80,18 @@ public class CoverService
             byte[]? imageBytes = await Task.Run(() => parser.ExtractCoverImageAsync(filePathOrUrl), cancellationToken);
             if (imageBytes != null && imageBytes.Length > 0)
             {
-                await File.WriteAllBytesAsync(cachePath, imageBytes, cancellationToken);
+                // Write to a temp file and move it into place: a cancelled or concurrent write must
+                // never leave a truncated .png that later passes the "exists and non-empty" check.
+                string tempPath = $"{cachePath}.{Guid.NewGuid():N}.tmp";
+                try
+                {
+                    await File.WriteAllBytesAsync(tempPath, imageBytes, cancellationToken);
+                    File.Move(tempPath, cachePath, overwrite: true);
+                }
+                finally
+                {
+                    TryDelete(tempPath);
+                }
                 TryDelete(markerPath);
                 return cachePath;
             }
@@ -103,18 +114,19 @@ public class CoverService
     {
         if (string.IsNullOrEmpty(coverPath) || !File.Exists(coverPath)) return null;
 
-        return _bitmapCache.GetOrAdd(coverPath, path =>
+        if (_bitmapCache.TryGetValue(coverPath, out var cached)) return cached;
+
+        try
         {
-            try
-            {
-                return new Bitmap(path);
-            }
-            catch (Exception ex)
-            {
-                AppLog.Error($"Failed to load bitmap from {path}", ex);
-                return null;
-            }
-        });
+            // Only successful decodes are cached, so a file that failed once (e.g. read while
+            // another call was still writing it) is retried instead of staying blank all session.
+            return _bitmapCache.GetOrAdd(coverPath, new Bitmap(coverPath));
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error($"Failed to load bitmap from {coverPath}", ex);
+            return null;
+        }
     }
 
     /// <summary>

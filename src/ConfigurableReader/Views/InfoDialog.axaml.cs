@@ -27,11 +27,14 @@ public partial class InfoDialog : Window
         }
     }
 
-    private void OnGamepadDismissRequested()
+    /// <returns>True when this press closed the dialog, so the main window ignores it.</returns>
+    private bool OnGamepadDismissRequested()
     {
         // Ignore the press that may have opened this dialog.
-        if ((DateTime.Now - _creationTime).TotalMilliseconds < 500) return;
-        if (IsActive) Close();
+        if ((DateTime.Now - _creationTime).TotalMilliseconds < 500) return false;
+        if (!IsActive) return false;
+        Close();
+        return true;
     }
 
     private void CloseButton_Click(object? sender, RoutedEventArgs e)

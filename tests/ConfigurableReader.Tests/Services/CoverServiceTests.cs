@@ -112,6 +112,33 @@ public class CoverServiceTests
     }
 
     [Fact]
+    public async Task EnsureCoverExtractedAsync_AfterAFailedExtraction_RetriesNextTime()
+    {
+        // A transient failure (e.g. offline) must not be remembered as "this book has no cover".
+        string dir = Path.Combine(Path.GetTempPath(), "cr-covers-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var mockParser = new Mock<IBookParser>();
+            mockParser.Setup(p => p.SupportedExtensions).Returns([".flaky"]);
+            mockParser.Setup(p => p.ExtractCoverImageAsync(It.IsAny<string>())).ThrowsAsync(new IOException("offline"));
+
+            var registry = new DocumentRegistry();
+            registry.RegisterParser(mockParser.Object);
+            var coverService = new CoverService(registry, dir);
+
+            (await coverService.EnsureCoverExtractedAsync("article.flaky", TestContext.Current.CancellationToken)).ShouldBeNull();
+            (await coverService.EnsureCoverExtractedAsync("article.flaky", TestContext.Current.CancellationToken)).ShouldBeNull();
+
+            mockParser.Verify(p => p.ExtractCoverImageAsync("article.flaky"), Times.Exactly(2));
+            Directory.GetFiles(dir).ShouldBeEmpty(); // no marker, no partial image
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
+
+    [Fact]
     public async Task EnsureCoverExtractedAsync_RetriesAfterMarkerExpires()
     {
         string dir = Path.Combine(Path.GetTempPath(), "cr-covers-" + Guid.NewGuid().ToString("N"));

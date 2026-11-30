@@ -78,6 +78,7 @@ public class ReaderServiceTests
         mockSource.Setup(s => s.GetTextAsync(It.IsAny<int>(), It.IsAny<int>()))
                   .ReturnsAsync("Sample text buffer");
         await service.SetSourceAsync(mockSource.Object, 5);
+        service.IsReversing = true;
         service.IsPaused = false;
 
         bool startReached = false, endReached = false;
@@ -164,6 +165,43 @@ public class ReaderServiceTests
         service.IsPaused.ShouldBeTrue();
         endReached.ShouldBeTrue();
         startReached.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task AdvanceSigned_ReversingFromTheEnd_DoesNotReportStartOfBook()
+    {
+        // The first backward step is smaller than a character, so the position is still at the end.
+        var service = new ReaderService();
+        await service.SetSourceAsync(new MemoryBookSource(new string('x', 1_000)), 1_000);
+        service.IsReversing = true;
+        service.IsPaused = false;
+        bool startReached = false, endReached = false;
+        service.StartOfBookReached += () => startReached = true;
+        service.EndOfBookReached += () => endReached = true;
+
+        service.AdvanceSigned(-0.3, (pos, offset) => (pos, offset, false));
+
+        service.IsPaused.ShouldBeFalse();
+        startReached.ShouldBeFalse();
+        endReached.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task AdvanceSigned_EasingPastTheEndAfterReversing_ClampsWithoutStopping()
+    {
+        // The user pressed Reverse near the end, but eased motion still carries the text forward.
+        var service = new ReaderService();
+        await service.SetSourceAsync(new MemoryBookSource(new string('x', 1_000)), 995);
+        service.IsReversing = true;
+        service.IsPaused = false;
+        bool endReached = false;
+        service.EndOfBookReached += () => endReached = true;
+
+        service.AdvanceSigned(40.0, (_, _) => (1_000, 0.0, true));
+
+        service.IsPaused.ShouldBeFalse();
+        endReached.ShouldBeFalse();
+        service.CurrentPosition.ShouldBe(1_000);
     }
 
     [Fact]

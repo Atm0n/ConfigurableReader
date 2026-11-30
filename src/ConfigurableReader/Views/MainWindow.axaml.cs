@@ -269,8 +269,12 @@ public partial class MainWindow : Window
     {
         StartStopButton.Content = LocalizationService.GetString("Start");
         _readerService.IsPaused = true;
-        // Persist progress on every pause so a crash or power loss doesn't lose the session.
-        _controller.SaveCurrentPosition();
+        // Persist progress on pause so a crash or power loss doesn't lose the session; skip the
+        // file write when nothing moved (repeated pauses, searches that stop before jumping).
+        if (_controller.CurrentRecord is { } record && record.ScrollPosition != _readerService.CurrentPosition)
+        {
+            _controller.SaveCurrentPosition();
+        }
     }
 
     private async Task ShowInfoAsync()
