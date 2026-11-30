@@ -35,10 +35,25 @@ jobs:
     - name: Setup .NET
       uses: actions/setup-dotnet@v6
       with:
-        dotnet-version: '10.0.x'
+        dotnet-version: '11.0.x'
 
     - name: Publish
       run: dotnet publish src/ConfigurableReader/ConfigurableReader.csproj -c Release -r ${{ matrix.rid }} --self-contained true -o ./publish
+
+    - name: Build Windows installer (Inno Setup)
+      if: matrix.os == 'windows-latest'
+      shell: pwsh
+      run: ./packaging/windows/build-installer.ps1 -PublishDir publish -Version $env:GITHUB_REF_NAME -OutDir dist -InstallInnoSetup
+
+    - name: Build Linux packages (.deb and AppImage)
+      if: matrix.os == 'ubuntu-latest'
+      run: |
+        bash packaging/linux/build-deb.sh publish "$GITHUB_REF_NAME" dist
+        bash packaging/linux/build-appimage.sh publish "$GITHUB_REF_NAME" dist
+
+    - name: Build macOS app (.dmg)
+      if: startsWith(matrix.os, 'macos')
+      run: bash packaging/macos/build-dmg.sh publish "$GITHUB_REF_NAME" "${{ matrix.rid == 'osx-arm64' && 'arm64' || 'x64' }}" dist
 
     - name: Zip Output (Windows)
       if: matrix.os == 'windows-latest'
@@ -54,7 +69,12 @@ jobs:
     - name: Create GitHub Release
       uses: softprops/action-gh-release@v3
       with:
-        files: ${{ matrix.archive_name }}
+        # Installers/packages land in dist/ (Windows installer; Linux .deb and AppImage; macOS .dmg).
+        files: |
+          ${{ matrix.archive_name }}
+          dist/*
+        # Release notes listing the pull requests and commits since the previous tag.
+        generate_release_notes: true
         draft: false
         prerelease: false
       env:

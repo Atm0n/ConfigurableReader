@@ -4,6 +4,7 @@ using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
 using ConfigurableReader.Common;
 using ConfigurableReader.Core;
+using ConfigurableReader.Services;
 using System;
 
 namespace ConfigurableReader.Views;
@@ -20,9 +21,32 @@ public partial class MainWindow
     private double _rsvpRemainingDelayMs = 0;
     private RsvpWord? _currentRsvpWord;
 
+    // Smoothing state for the scrolling ticker.
+    // Signed scroll velocity in px/s (positive = forward). Eased toward the target speed so that
+    // starting, speed changes and direction flips glide instead of snapping.
+    private double _scrollVelocity = 0;
+    // Exponentially smoothed frame delta: evens out timestamp jitter, which otherwise shows up as
+    // uneven per-frame steps (visible judder) even at a steady frame rate.
+    private double _smoothedDeltaTime = 0;
+    private TimeSpan _lastUiSyncTime = TimeSpan.Zero;
+
+    /// <summary>Time constant of the velocity easing; ~3x this is the time to reach full speed.</summary>
+    private const double VelocityEaseSeconds = 0.18;
+    private const double DeltaSmoothingFactor = 0.2;
+    /// <summary>Progress UI (slider, percentage, stats) refresh interval while playing.</summary>
+    private static readonly TimeSpan UiSyncInterval = TimeSpan.FromMilliseconds(100);
+
     private void InitializeRendering()
     {
         MainTextBlock.RenderTransform = _textTranslateTransform;
+
+        // Keep the line vertically centred when the reading area resizes while paused
+        // (settings drawer collapsing, window resize, Zen mode); otherwise only the
+        // animation loop would reposition it.
+        ReadingAreaCanvas.SizeChanged += (_, _) =>
+        {
+            if (_settings.ReadingMode != "RSVP") UpdateRenderTransform();
+        };
     }
 
     public void StartAnimationLoop()
@@ -30,6 +54,8 @@ public partial class MainWindow
         if (_isAnimationLoopRunning) return;
         _isAnimationLoopRunning = true;
         _lastFrameTime = TimeSpan.Zero;
+        _smoothedDeltaTime = 0;
+        _scrollVelocity = 0; // ease in from rest
         RequestAnimationFrame(OnAnimationFrame);
     }
 
@@ -37,8 +63,7 @@ public partial class MainWindow
     {
         if (_readerService.IsPaused || string.IsNullOrEmpty(_readerService.BufferText))
         {
-            _isAnimationLoopRunning = false;
-            _lastFrameTime = TimeSpan.Zero;
+            StopAnimationLoop();
             return;
         }
 
@@ -50,11 +75,15 @@ public partial class MainWindow
             }
             else
             {
-                double deltaTime = (timestamp - _lastFrameTime).TotalSeconds;
+                double rawDelta = (timestamp - _lastFrameTime).TotalSeconds;
                 _lastFrameTime = timestamp;
 
                 // Clamp delta to prevent huge jumps after OS hitch or tab switch
-                deltaTime = Math.Clamp(deltaTime, 0.0, 0.1);
+                rawDelta = Math.Clamp(rawDelta, 0.0, 0.1);
+                _smoothedDeltaTime = _smoothedDeltaTime <= 0
+                    ? rawDelta
+                    : _smoothedDeltaTime + (rawDelta - _smoothedDeltaTime) * DeltaSmoothingFactor;
+                double deltaTime = _smoothedDeltaTime;
 
                 if (_settings.ReadingMode == "RSVP")
                 {
@@ -62,18 +91,25 @@ public partial class MainWindow
                 }
                 else
                 {
-                    double pixelsToMove = SpeedSlider.Value * deltaTime;
+                    double targetVelocity = SpeedSlider.Value * (_readerService.IsReversing ? -1 : 1);
+                    double easing = 1 - Math.Exp(-deltaTime / VelocityEaseSeconds);
+                    _scrollVelocity += (targetVelocity - _scrollVelocity) * easing;
 
-                    UpdateDisplayedText();
-                    _readerService.Advance(pixelsToMove, MapPixelsToPosition);
+                    UpdateDisplayedText(syncSlider: false);
+                    _readerService.AdvanceSigned(_scrollVelocity * deltaTime, MapPixelsToPosition);
                     UpdateRenderTransform();
-                    UpdatePercentage();
+                }
+
+                if (timestamp - _lastUiSyncTime >= UiSyncInterval)
+                {
+                    _lastUiSyncTime = timestamp;
+                    SyncProgressUi();
                 }
             }
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"Error in OnAnimationFrame: {ex.Message}");
+            Common.AppLog.Error("Error in OnAnimationFrame", ex);
         }
 
         if (!_readerService.IsPaused)
@@ -82,9 +118,33 @@ public partial class MainWindow
         }
         else
         {
-            _isAnimationLoopRunning = false;
-            _lastFrameTime = TimeSpan.Zero;
+            StopAnimationLoop();
         }
+    }
+
+    private void StopAnimationLoop()
+    {
+        _isAnimationLoopRunning = false;
+        _lastFrameTime = TimeSpan.Zero;
+        _lastUiSyncTime = TimeSpan.Zero;
+        _scrollVelocity = 0;
+        // Progress UI is throttled while playing; make sure it shows the exact final position.
+        SyncProgressUi();
+    }
+
+    /// <summary>
+    /// Updates the position slider, percentage and reading stats. Called at a throttled rate while
+    /// playing: doing it every frame forces layout of the toolbar and allocates strings per frame,
+    /// which causes GC pauses and dropped frames in the ticker.
+    /// </summary>
+    private void SyncProgressUi()
+    {
+        if (_readerService.TotalLength <= 0) return;
+        using (_controller.SuppressCodeUpdates())
+        {
+            TextSlider.Value = _readerService.CurrentPosition;
+        }
+        UpdatePercentage();
     }
 
     private void OnRsvpAnimationFrame(double deltaTime)
@@ -95,7 +155,6 @@ public partial class MainWindow
         {
             AdvanceRsvpWord();
         }
-        UpdatePercentage();
     }
 
     private void AdvanceRsvpWord()
@@ -152,7 +211,9 @@ public partial class MainWindow
 
     private (int newPos, double newOffset, bool eof) MapPixelsToPosition(int currentPos, double targetOffset)
     {
-        if (_currentTextLayout == null || MainTextBlock.Text == null) return (currentPos, 0, false);
+        // Check our own layout state, not MainTextBlock.Text: in Speed Reading mode the text is
+        // supplied through Inlines and Text is null, which would freeze the ticker.
+        if (_currentTextLayout == null || _currentRenderedText == null) return (currentPos, 0, false);
 
         int localIndex = Math.Clamp(currentPos - _renderedBasePosition, 0, _currentRenderedText?.Length ?? 0);
 
@@ -173,7 +234,7 @@ public partial class MainWindow
 
     private void UpdateRenderTransform()
     {
-        if (_currentTextLayout == null || string.IsNullOrEmpty(_readerService.BufferText) || MainTextBlock.Text == null) return;
+        if (_currentTextLayout == null || string.IsNullOrEmpty(_readerService.BufferText) || _currentRenderedText == null) return;
 
         int localIndex = Math.Clamp(_readerService.CurrentPosition - _renderedBasePosition, 0, _currentRenderedText?.Length ?? 0);
         var rect = _currentTextLayout.HitTestTextPosition(localIndex);
@@ -189,7 +250,7 @@ public partial class MainWindow
         }
     }
 
-    private void UpdateDisplayedText()
+    private void UpdateDisplayedText(bool syncSlider = true)
     {
         if (string.IsNullOrEmpty(_readerService.BufferText)) return;
 
@@ -296,6 +357,7 @@ public partial class MainWindow
             }
         }
 
+        if (!syncSlider) return;
         using (_controller.SuppressCodeUpdates())
         {
             TextSlider.Value = _readerService.CurrentPosition;
@@ -317,54 +379,35 @@ public partial class MainWindow
     {
         if (_readerService.TotalLength <= 0 || ReadingStatsText == null) return;
 
+        // Standard typographic convention: 5 characters per word.
+        const double charsPerWord = 5.0;
+        double wpm;
         if (_settings.ReadingMode == "RSVP")
         {
-            double rsvpWpm = _settings.RsvpWpm;
-            int remaining = Math.Max(0, _readerService.TotalLength - _readerService.CurrentPosition);
-            double remainingWords = remaining / 5.0;
-            if (rsvpWpm > 0 && remainingWords > 0)
-            {
-                double minutesRemaining = remainingWords / rsvpWpm;
-                int totalMinutes = (int)Math.Ceiling(minutesRemaining);
-
-                string timeEst = totalMinutes >= 60
-                    ? $"{totalMinutes / 60}h {totalMinutes % 60}m"
-                    : $"{totalMinutes}m";
-
-                ReadingStatsText.Text = $"{rsvpWpm:F0} WPM • ~{timeEst} left";
-            }
-            else
-            {
-                ReadingStatsText.Text = $"{rsvpWpm:F0} WPM";
-            }
-            return;
+            wpm = _settings.RsvpWpm;
+        }
+        else
+        {
+            // Average character width for proportional Latin fonts is approx 0.55 * fontSize.
+            double fontSize = MainTextBlock.FontSize > 0 ? MainTextBlock.FontSize : 48;
+            double charsPerSecond = SpeedSlider.Value / Math.Max(1.0, fontSize * 0.55);
+            wpm = charsPerSecond * 60.0 / charsPerWord;
         }
 
-        double speedPixels = SpeedSlider.Value;
-        double fontSize = MainTextBlock.FontSize > 0 ? MainTextBlock.FontSize : 48;
-
-        // Average character width for proportional Latin fonts is approx 0.55 * fontSize
-        double avgCharWidth = fontSize * 0.55;
-        double charsPerSecond = speedPixels / Math.Max(1.0, avgCharWidth);
-
-        // Standard typographic calculation: 5 characters per word
-        double wpm = (charsPerSecond * 60.0) / 5.0;
-
         int remainingChars = Math.Max(0, _readerService.TotalLength - _readerService.CurrentPosition);
-        if (charsPerSecond > 0 && remainingChars > 0)
+        string wpmText = wpm.ToString("F0", System.Globalization.CultureInfo.CurrentCulture);
+        if (wpm > 0 && remainingChars > 0)
         {
-            double secondsRemaining = remainingChars / charsPerSecond;
-            int totalMinutes = (int)Math.Ceiling(secondsRemaining / 60.0);
-
+            int totalMinutes = (int)Math.Ceiling(remainingChars / charsPerWord / wpm);
             string timeEst = totalMinutes >= 60
                 ? $"{totalMinutes / 60}h {totalMinutes % 60}m"
                 : $"{totalMinutes}m";
 
-            ReadingStatsText.Text = $"{wpm:F0} WPM • ~{timeEst} left";
+            ReadingStatsText.Text = string.Format(LocalizationService.GetString("ReadingStatsWpmTimeLeft"), wpmText, timeEst);
         }
         else
         {
-            ReadingStatsText.Text = $"{wpm:F0} WPM";
+            ReadingStatsText.Text = string.Format(LocalizationService.GetString("ReadingStatsWpm"), wpmText);
         }
     }
 

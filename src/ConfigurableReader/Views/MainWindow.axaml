@@ -23,9 +23,16 @@
 
     <Window.Resources>
         <LinearGradientBrush x:Key="EdgeFadeMask" StartPoint="0%,50%" EndPoint="100%,50%">
+            <!-- Eased (smoothstep-like) ramp so text dissolves gently instead of being cut off -->
             <GradientStop Color="Transparent" Offset="0"/>
-            <GradientStop Color="Black" Offset="0.01"/>
-            <GradientStop Color="Black" Offset="0.99"/>
+            <GradientStop Color="#26000000" Offset="0.015"/>
+            <GradientStop Color="#80000000" Offset="0.035"/>
+            <GradientStop Color="#D9000000" Offset="0.055"/>
+            <GradientStop Color="Black" Offset="0.07"/>
+            <GradientStop Color="Black" Offset="0.93"/>
+            <GradientStop Color="#D9000000" Offset="0.945"/>
+            <GradientStop Color="#80000000" Offset="0.965"/>
+            <GradientStop Color="#26000000" Offset="0.985"/>
             <GradientStop Color="Transparent" Offset="1"/>
         </LinearGradientBrush>
     </Window.Resources>
@@ -120,12 +127,12 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="models:BookRecord">
-                                    <Border Background="#333337" CornerRadius="8" Margin="10" Width="200" Height="280" BoxShadow="0 4 8 0 #40000000">
+                                    <Border Background="#333337" CornerRadius="8" Margin="10" Width="200" BoxShadow="0 4 8 0 #40000000">
                                         <Grid>
                                              <!-- The main content of the card -->
-                                            <Grid RowDefinitions="*,Auto,Auto" Margin="15">
-                                                <!-- Book Cover with Progress Bar enclosed -->
-                                                <Button Grid.Row="0" Background="#4A4A4C" CornerRadius="4" Margin="0,0,0,15" CommandParameter="{Binding}" Click="LibraryBook_Click" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Cursor="Hand" Padding="0" ClipToBounds="True">
+                                            <Grid RowDefinitions="Auto,Auto,Auto" Margin="15">
+                                                <!-- Book Cover with Progress Bar enclosed: fixed 2:3 book proportions so covers are not cropped -->
+                                                <Button Grid.Row="0" Background="#4A4A4C" CornerRadius="4" Margin="0,0,0,12" CommandParameter="{Binding}" Click="LibraryBook_Click" Width="170" Height="255" HorizontalAlignment="Center" Cursor="Hand" Padding="0" ClipToBounds="True">
                                                     <Grid>
                                                         <!-- Actual Book Cover Art -->
                                                         <Image Source="{Binding CoverBitmap}" Stretch="UniformToFill" IsVisible="{Binding HasCoverBitmap}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
@@ -142,10 +149,11 @@
                                                 </Button>
                                                 
                                                 <!-- Details -->
-                                                <TextBlock Grid.Row="1" Text="{Binding DisplayTitle}" FontWeight="SemiBold" FontSize="16" Foreground="#F1F1F1" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" Margin="0,0,0,5"/>
+                                                <!-- Height reserves two lines so every card is the same size -->
+                                                <TextBlock Grid.Row="1" Text="{Binding DisplayTitle}" FontWeight="SemiBold" FontSize="16" Foreground="#F1F1F1" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" Height="44" Margin="0,0,0,5"/>
                                                 <StackPanel Grid.Row="2" Orientation="Horizontal">
                                                     <TextBlock Text="{DynamicResource LastReadPrefix}" FontSize="12" Foreground="#AAAAAA" Margin="0,0,4,0"/>
-                                                    <TextBlock Text="{Binding LastReadDate, StringFormat=' {0:MMM dd, yyyy}'}" FontSize="12" Foreground="#AAAAAA"/>
+                                                    <TextBlock Text="{Binding LastReadDate, StringFormat=' {0:d}'}" FontSize="12" Foreground="#AAAAAA"/>
                                                 </StackPanel>
                                             </Grid>
                                             
@@ -209,12 +217,12 @@
                         <!-- Playback Group -->
                         <Border Classes="GroupBorder">
                             <StackPanel Orientation="Horizontal" Spacing="8">
-                                <Button Name="StartStopButton" Content="{DynamicResource Start}" Click="StartStopButton_Click" Focusable="False" Width="70"/>
+                                <Button Name="StartStopButton" Content="{DynamicResource Start}" Click="StartStopButton_Click" Focusable="False" MinWidth="70"/>
                                 <Button Name="ReverseButton" Content="{DynamicResource Reverse}" Click="ReverseButton_Click" Focusable="False"/>
                                 
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="{DynamicResource ReadingModeLabel}" Classes="LabelStyle"/>
-                                    <ComboBox Name="ReadingModeComboBox" Width="170" SelectionChanged="ReadingModeComboBox_SelectionChanged" Focusable="False">
+                                    <ComboBox Name="ReadingModeComboBox" Width="210" SelectionChanged="ReadingModeComboBox_SelectionChanged" Focusable="False">
                                         <ComboBoxItem Content="{DynamicResource ModeMarquee}" Tag="Marquee"/>
                                         <ComboBoxItem Content="{DynamicResource ModeFocusRuler}" Tag="FocusRuler"/>
                                         <ComboBoxItem Content="{DynamicResource ModeRsvp}" Tag="RSVP"/>
@@ -230,7 +238,7 @@
                                 <!-- RSVP WPM -->
                                 <StackPanel Name="RsvpSpeedPanel" Orientation="Horizontal" IsVisible="False">
                                     <TextBlock Text="{DynamicResource RsvpWpmLabel}" Classes="LabelStyle"/>
-                                    <NumericUpDown Name="RsvpWpmNumeric" Minimum="50" Maximum="2000" Increment="25" Value="300" Width="110" Focusable="False" 
+                                    <NumericUpDown Name="RsvpWpmNumeric" Minimum="50" Maximum="2000" Increment="25" Value="300" Width="135" Focusable="False" 
                                                    ValueChanged="RsvpWpmNumeric_ValueChanged"/>
                                 </StackPanel>
                             </StackPanel>
@@ -241,7 +249,7 @@
                             <StackPanel Orientation="Horizontal" Spacing="10">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="{DynamicResource Font}" Classes="LabelStyle"/>
-                                    <ComboBox Name="FontComboBox" Width="180" SelectionChanged="FontComboBox_SelectionChanged" Focusable="False"/>
+                                    <ComboBox Name="FontComboBox" Width="180" PlaceholderText="{DynamicResource FontDefault}" SelectionChanged="FontComboBox_SelectionChanged" Focusable="False"/>
                                 </StackPanel>
 
                                 <StackPanel Orientation="Horizontal">
@@ -286,7 +294,7 @@
                             
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="{DynamicResource FontSize}" Classes="LabelStyle"/>
-                                    <NumericUpDown Name="FontSizeNumeric" Width="110" Minimum="10" Maximum="800" 
+                                    <NumericUpDown Name="FontSizeNumeric" Width="135" Minimum="10" Maximum="800" 
                                                    Value="48" Focusable="False" ValueChanged="FontSizeNumeric_ValueChanged"/>
                                 </StackPanel>
                             </StackPanel>
@@ -359,10 +367,12 @@
                 <!-- RSVP Speed-Reading Display Container -->
                 <Grid Name="RsvpAreaContainer" Background="Transparent" IsVisible="False"
                       PointerWheelChanged="ReadingAreaCanvas_PointerWheelChanged">
-                    <Border Width="600" MaxHeight="220" VerticalAlignment="Center" HorizontalAlignment="Center">
+                    <!-- Stretches to the full width (not a fixed 600) so long words at large font sizes
+                         aren't clipped; the equal * columns keep the ORP letter centered on screen. -->
+                    <Border Margin="24,0" VerticalAlignment="Center" HorizontalAlignment="Stretch">
                         <Grid RowDefinitions="Auto,Auto,Auto">
                             <!-- Top Reticle Guide -->
-                            <Grid Grid.Row="0" Margin="0,0,0,15">
+                            <Grid Grid.Row="0" Margin="0,0,0,15" Width="600" HorizontalAlignment="Center">
                                 <Rectangle Height="1" Fill="#55888888" HorizontalAlignment="Stretch"/>
                                 <Rectangle Width="3" Height="12" Fill="#FF453A" HorizontalAlignment="Center" VerticalAlignment="Top"/>
                             </Grid>
@@ -381,7 +391,7 @@
                             </Grid>
 
                             <!-- Bottom Reticle Guide -->
-                            <Grid Grid.Row="2" Margin="0,15,0,0">
+                            <Grid Grid.Row="2" Margin="0,15,0,0" Width="600" HorizontalAlignment="Center">
                                 <Rectangle Height="1" Fill="#55888888" HorizontalAlignment="Stretch"/>
                                 <Rectangle Width="3" Height="12" Fill="#FF453A" HorizontalAlignment="Center" VerticalAlignment="Bottom"/>
                             </Grid>

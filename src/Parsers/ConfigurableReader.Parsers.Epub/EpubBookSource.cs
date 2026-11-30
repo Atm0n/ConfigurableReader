@@ -19,6 +19,9 @@ public class EpubBookSource : IBookSource
     public int TotalLength => _totalLength;
     public IReadOnlyList<BookmarkItem> TableOfContents { get; }
 
+    /// <summary>The title from the EPUB metadata, so the library shows it instead of the file name.</summary>
+    public string? Title => string.IsNullOrWhiteSpace(_book.Title) ? null : _book.Title;
+
     public static async Task<EpubBookSource> CreateAsync(EpubBook book)
     {
         return await Task.Run(() => new EpubBookSource(book));

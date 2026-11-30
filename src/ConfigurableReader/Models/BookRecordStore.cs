@@ -10,10 +10,7 @@ namespace ConfigurableReader.Models;
 /// </summary>
 public static class BookRecordStore
 {
-    private static readonly string StorePath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "ConfigurableReader",
-        "bookrecords.json");
+    private static string StorePath => Common.AppPaths.BookRecordsFile;
 
     public static List<BookRecord> Load()
     {
@@ -22,12 +19,12 @@ public static class BookRecordStore
             if (File.Exists(StorePath))
             {
                 string json = File.ReadAllText(StorePath);
-                return JsonSerializer.Deserialize<List<BookRecord>>(json) ?? [];
+                return JsonSerializer.Deserialize(json, AppJsonContext.Default.ListBookRecord) ?? [];
             }
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"Failed to load book records: {ex.Message}");
+            Common.AppLog.Error("Failed to load book records", ex);
         }
         return [];
     }
@@ -39,13 +36,13 @@ public static class BookRecordStore
             string? directory = Path.GetDirectoryName(StorePath);
             if (directory != null) Directory.CreateDirectory(directory);
             string tempPath = StorePath + ".tmp";
-            string json = JsonSerializer.Serialize(records, new JsonSerializerOptions { WriteIndented = true });
+            string json = JsonSerializer.Serialize(records, AppJsonContext.Default.ListBookRecord);
             File.WriteAllText(tempPath, json);
             File.Move(tempPath, StorePath, overwrite: true);
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"Failed to save book records: {ex.Message}");
+            Common.AppLog.Error("Failed to save book records", ex);
         }
     }
 }

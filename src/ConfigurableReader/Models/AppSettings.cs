@@ -23,10 +23,7 @@ public class AppSettings
     public double FocusRulerHeightMultiplier { get; set; } = 1.8;
     public KeyBindingsConfig KeyBindings { get; set; } = KeyBindingsConfig.GetDefaultBindings();
 
-    private static readonly string SettingsPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "ConfigurableReader",
-        "settings.json");
+    private static string SettingsPath => Common.AppPaths.SettingsFile;
 
     public static AppSettings Load()
     {
@@ -35,14 +32,14 @@ public class AppSettings
             if (File.Exists(SettingsPath))
             {
                 string json = File.ReadAllText(SettingsPath);
-                var settings = JsonSerializer.Deserialize<AppSettings>(json) ?? new AppSettings();
+                var settings = JsonSerializer.Deserialize(json, AppJsonContext.Default.AppSettings) ?? new AppSettings();
                 settings.KeyBindings ??= KeyBindingsConfig.GetDefaultBindings();
                 return settings;
             }
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"Error loading settings: {ex.Message}");
+            Common.AppLog.Error("Error loading settings", ex);
         }
         return new AppSettings();
     }
@@ -54,13 +51,13 @@ public class AppSettings
             string? directory = Path.GetDirectoryName(SettingsPath);
             if (directory != null) Directory.CreateDirectory(directory);
             string tempPath = SettingsPath + ".tmp";
-            string json = JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true });
+            string json = JsonSerializer.Serialize(this, AppJsonContext.Default.AppSettings);
             File.WriteAllText(tempPath, json);
             File.Move(tempPath, SettingsPath, overwrite: true);
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"Error saving settings: {ex.Message}");
+            Common.AppLog.Error("Error saving settings", ex);
         }
     }
 }
