@@ -87,6 +87,8 @@
     <sys:String x:Key="RsvpWpmLabel">PPM:</sys:String>
     <sys:String x:Key="ReadingStatsWpm">{0} PPM</sys:String>
     <sys:String x:Key="ReadingStatsWpmTimeLeft">{0} PPM • ~{1} restantes</sys:String>
+    <sys:String x:Key="DurationHoursMinutes">{0} h {1} min</sys:String>
+    <sys:String x:Key="DurationMinutes">{0} min</sys:String>
     <sys:String x:Key="FontDefault">Predeterminada</sys:String>
 
     <!-- Web / HTML Reader -->

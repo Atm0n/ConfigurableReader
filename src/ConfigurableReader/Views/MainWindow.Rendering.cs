@@ -285,8 +285,13 @@ public partial class MainWindow
 
         const int safeZone = 2000;
         bool isForcedRefresh = _renderedBasePosition == -1;
+        // Reading backwards, MapPixelsToPosition can't return a position before the rendered window
+        // (hit-testing clamps to its first character), so "<" alone would never fire: re-render as
+        // soon as the position reaches the window start while earlier text exists.
         bool needsUpdate = isForcedRefresh ||
                            _readerService.CurrentPosition < _renderedBasePosition ||
+                           (_readerService.CurrentPosition <= _renderedBasePosition &&
+                            _renderedBasePosition > _readerService.BufferStartPosition) ||
                            _readerService.CurrentPosition > _renderedBasePosition + AppConstants.MaxBufferLength - safeZone;
 
         if (needsUpdate)
@@ -400,8 +405,8 @@ public partial class MainWindow
         {
             int totalMinutes = (int)Math.Ceiling(remainingChars / charsPerWord / wpm);
             string timeEst = totalMinutes >= 60
-                ? $"{totalMinutes / 60}h {totalMinutes % 60}m"
-                : $"{totalMinutes}m";
+                ? string.Format(LocalizationService.GetString("DurationHoursMinutes"), totalMinutes / 60, totalMinutes % 60)
+                : string.Format(LocalizationService.GetString("DurationMinutes"), totalMinutes);
 
             ReadingStatsText.Text = string.Format(LocalizationService.GetString("ReadingStatsWpmTimeLeft"), wpmText, timeEst);
         }

@@ -15,9 +15,12 @@
     <DebugType>none</DebugType>
   </PropertyGroup>
 
-  <!-- Release downloads (dotnet publish -r <rid>): remove unused parts of the .NET runtime, which
-       roughly halves the download. "partial" only trims the framework itself; the app and its
-       third-party libraries (parsers, gamepad) are shipped untouched, so their reflection keeps working. -->
+  <!-- Release downloads (dotnet publish -r <rid>): remove unused code, which roughly halves the
+       download. "partial" mode only trims assemblies that declare themselves trim-safe (the .NET
+       framework and libraries such as Avalonia); everything else, including this app and the
+       parser/gamepad libraries, ships whole so their reflection keeps working.
+       CI builds but does not launch the trimmed app: after changing dependencies, publish one and
+       open each format, switch language and use the library before releasing. -->
   <PropertyGroup Condition="'$(Configuration)' == 'Release' and '$(RuntimeIdentifier)' != ''">
     <PublishTrimmed>true</PublishTrimmed>
     <TrimMode>partial</TrimMode>

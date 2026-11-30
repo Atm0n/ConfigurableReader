@@ -91,7 +91,17 @@ public partial class HtmlBookParser : IBookParser
     {
         using var cts = new CancellationTokenSource(CoverDownloadTimeout);
         using var response = await _httpClient.GetAsync(imageUrl, HttpCompletionOption.ResponseHeadersRead, cts.Token);
-        if (!response.IsSuccessStatusCode) return null;
+        if (!response.IsSuccessStatusCode)
+        {
+            int status = (int)response.StatusCode;
+            // Server busy/down or rate limited: temporary, so let the caller retry later
+            // instead of remembering "no cover". A definite answer (e.g. 404) means no cover.
+            if (status >= 500 || status is 408 or 429)
+            {
+                throw new HttpRequestException($"Cover download failed with {status}", null, response.StatusCode);
+            }
+            return null;
+        }
 
         if (response.Content.Headers.ContentLength is long declared && declared > MaxCoverBytes)
         {
