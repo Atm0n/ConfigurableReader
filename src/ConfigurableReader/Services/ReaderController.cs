@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace ConfigurableReader.Services;
@@ -101,37 +102,60 @@ public class ReaderController
         }
     }
 
+    // Opens run one at a time: an overlapping open (double click, drag & drop while a slow PDF
+    // loads) could otherwise save one book's position into another book's record.
+    private readonly SemaphoreSlim _openLock = new(1, 1);
+
     public async Task<string> OpenBookAsync(string filePath)
     {
-        // Parse first: if this throws, the previously opened book stays current
-        // and no library record is created for the failed path.
-        var source = await _documentRegistry.CreateSourceAsync(filePath);
-
-        // Persist progress in the book being replaced (opening a file or URL from inside the
-        // reader, or drag & drop), otherwise that position is lost.
-        SaveCurrentPosition();
-
-        CurrentBookFilePath = filePath;
-        var record = GetOrCreateRecord(filePath);
-
-        record.LastReadDate = DateTime.Now;
-        record.TotalLength = source.TotalLength;
-        if (!string.IsNullOrEmpty(source.Title))
+        await _openLock.WaitAsync();
+        try
         {
-            record.Title = source.Title;
-        }
-        else if (string.IsNullOrEmpty(record.Title))
-        {
-            record.Title = Path.GetFileNameWithoutExtension(filePath);
-        }
+            // Parse first: if this throws, the previously opened book stays current
+            // and no library record is created for the failed path.
+            var source = await _documentRegistry.CreateSourceAsync(filePath);
 
-        using (SuppressCodeUpdates())
-        {
-            await _readerService.SetSourceAsync(source, record.ScrollPosition);
-        }
+            // Persist progress in the book being replaced (opening a file or URL from inside the
+            // reader, or drag & drop), otherwise that position is lost.
+            SaveCurrentPosition();
 
-        BookRecordStore.Save(_bookRecords);
-        return record.Title;
+            int resumePosition = FindRecord(filePath)?.ScrollPosition ?? 0;
+            using (SuppressCodeUpdates())
+            {
+                try
+                {
+                    await _readerService.SetSourceAsync(source, resumePosition);
+                }
+                catch
+                {
+                    source.Dispose();
+                    throw;
+                }
+            }
+
+            // Only now does the new book become current and get a library record: if loading its
+            // text failed above, the library has no ghost entry carrying the previous book's position.
+            CurrentBookFilePath = filePath;
+            var record = GetOrCreateRecord(filePath);
+
+            record.LastReadDate = DateTime.Now;
+            record.TotalLength = source.TotalLength;
+            if (!string.IsNullOrEmpty(source.Title))
+            {
+                record.Title = source.Title;
+            }
+            else if (string.IsNullOrEmpty(record.Title))
+            {
+                record.Title = Path.GetFileNameWithoutExtension(filePath);
+            }
+
+            BookRecordStore.Save(_bookRecords);
+            return record.Title;
+        }
+        finally
+        {
+            _openLock.Release();
+        }
     }
 
     public void RemoveBookRecord(BookRecord record)

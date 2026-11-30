@@ -77,10 +77,6 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
 
-[UninstallDelete]
-; Files the app may create next to itself are removed with the program folder.
-Type: filesandordirs; Name: "{app}"
-
 [Code]
 // After the program is removed, offer to wipe the per-user data too. Silent uninstalls
 // (e.g. upgrades or scripted removal) always keep the data.

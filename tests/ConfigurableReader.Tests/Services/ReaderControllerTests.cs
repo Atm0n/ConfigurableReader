@@ -3,6 +3,7 @@ using ConfigurableReader.Models;
 using ConfigurableReader.Parsers.Txt;
 using ConfigurableReader.Services;
 using ConfigurableReader.Tests.TestSupport;
+using Moq;
 using Shouldly;
 
 namespace ConfigurableReader.Tests.Services;
@@ -165,6 +166,73 @@ public class ReaderControllerTests
 
         controller.CurrentBookFilePath.ShouldBeNull();
         BookRecordStore.Load().ShouldNotContain(r => ReaderController.PathsEqual(r.FilePath, path));
+    }
+
+    [Fact]
+    public async Task OpenBookAsync_WhenTextFailsToLoad_KeepsPreviousBookAndCreatesNoRecord()
+    {
+        using var temp = new TempDirectory();
+        string first = await WriteBookAsync(temp, "keep-me.txt");
+        var brokenSource = new Mock<IBookSource>();
+        brokenSource.Setup(s => s.TotalLength).Returns(1_000);
+        brokenSource.Setup(s => s.GetTextAsync(It.IsAny<int>(), It.IsAny<int>())).ThrowsAsync(new IOException("unreadable"));
+        var (controller, reader) = CreateControllerWithParsers(ParserFor(".broken", () => brokenSource.Object));
+        string broken = temp.File("bad.broken");
+
+        await controller.OpenBookAsync(first);
+        await reader.ResetPositionAsync(1_234);
+        await Should.ThrowAsync<IOException>(() => controller.OpenBookAsync(broken));
+
+        controller.CurrentBookFilePath.ShouldBe(first);
+        controller.BookRecords.ShouldNotContain(r => ReaderController.PathsEqual(r.FilePath, broken));
+        reader.CurrentPosition.ShouldBe(1_234);
+        reader.BufferText.ShouldStartWith("w"); // still the first book's text
+        brokenSource.Verify(s => s.Dispose(), Times.Once);
+    }
+
+    [Fact]
+    public async Task OpenBookAsync_OverlappingOpens_DoNotSaveOneBooksPositionIntoAnother()
+    {
+        using var temp = new TempDirectory();
+        string first = await WriteBookAsync(temp, "overlap-a.txt");
+        string last = temp.File("overlap-c.fast"); // parses instantly, so it races the slow load
+        string slow = temp.File("overlap-b.slow");
+        var release = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var slowSource = new Mock<IBookSource>();
+        slowSource.Setup(s => s.TotalLength).Returns(2_000);
+        slowSource.Setup(s => s.GetTextAsync(It.IsAny<int>(), It.IsAny<int>())).Returns(release.Task);
+        var (controller, reader) = CreateControllerWithParsers(
+            ParserFor(".slow", () => slowSource.Object),
+            ParserFor(".fast", () => new MemoryBookSource(new string('f', 3_000))));
+
+        await controller.OpenBookAsync(first);
+        await reader.ResetPositionAsync(1_234);
+
+        Task openSlow = controller.OpenBookAsync(slow); // stuck loading its text
+        Task openLast = controller.OpenBookAsync(last); // requested while the slow one loads
+        release.SetResult(new string('s', 2_000));
+        await Task.WhenAll(openSlow, openLast);
+
+        controller.CurrentBookFilePath.ShouldBe(last);
+        controller.GetOrCreateRecord(first).ScrollPosition.ShouldBe(1_234);
+        controller.GetOrCreateRecord(slow).ScrollPosition.ShouldBe(0); // not the first book's 1,234
+    }
+
+    private static IBookParser ParserFor(string extension, Func<IBookSource> createSource)
+    {
+        var parser = new Mock<IBookParser>();
+        parser.Setup(p => p.SupportedExtensions).Returns([extension]);
+        parser.Setup(p => p.CreateSourceAsync(It.IsAny<string>())).ReturnsAsync(createSource);
+        return parser.Object;
+    }
+
+    private static (ReaderController Controller, ReaderService Reader) CreateControllerWithParsers(params IBookParser[] extra)
+    {
+        var registry = new DocumentRegistry();
+        registry.RegisterParser(new TxtBookParser());
+        foreach (var parser in extra) registry.RegisterParser(parser);
+        var reader = new ReaderService();
+        return (new ReaderController(registry, reader), reader);
     }
 
     private const int BookLength = 5_000;

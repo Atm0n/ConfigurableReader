@@ -53,9 +53,20 @@ public class ReaderService : IDisposable
 
     public async Task SetSourceAsync(IBookSource source, int initialPosition = 0)
     {
-        _source?.Dispose();
+        // Load the new book before letting go of the current one: if its text can't be read,
+        // the reader keeps the previous book (buffer and position are untouched).
+        var previous = _source;
         _source = source;
-        await LoadBufferAsync(initialPosition);
+        try
+        {
+            await LoadBufferAsync(initialPosition);
+        }
+        catch
+        {
+            _source = previous;
+            throw;
+        }
+        previous?.Dispose();
         _currentPosition = initialPosition;
         _subCharOffset = 0;
         OnStateChanged();

@@ -98,9 +98,9 @@ public class CoverService
 
             await File.WriteAllBytesAsync(markerPath, [], cancellationToken);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            throw;
+            throw; // the caller cancelled (a newer library pass); anything else is a real failure
         }
         catch (Exception ex)
         {
@@ -120,7 +120,11 @@ public class CoverService
         {
             // Only successful decodes are cached, so a file that failed once (e.g. read while
             // another call was still writing it) is retried instead of staying blank all session.
-            return _bitmapCache.GetOrAdd(coverPath, new Bitmap(coverPath));
+            var decoded = new Bitmap(coverPath);
+            var winner = _bitmapCache.GetOrAdd(coverPath, decoded);
+            // Another caller cached this cover first: free our duplicate native bitmap.
+            if (!ReferenceEquals(winner, decoded)) decoded.Dispose();
+            return winner;
         }
         catch (Exception ex)
         {

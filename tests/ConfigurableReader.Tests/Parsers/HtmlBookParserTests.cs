@@ -206,6 +206,39 @@ public class HtmlBookParserTests
         }
     }
 
+    /// <summary>Serves an article whose og:image answers with the given status code.</summary>
+    private sealed class CoverStatusHandler(HttpStatusCode imageStatus) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (request.RequestUri!.AbsolutePath.EndsWith(".jpg"))
+            {
+                return Task.FromResult(new HttpResponseMessage(imageStatus));
+            }
+            const string html = "<html><head><meta property='og:image' content='https://example.com/cover.jpg'></head><body><p>Hi</p></body></html>";
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(html) });
+        }
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.ServiceUnavailable)]
+    [InlineData(HttpStatusCode.TooManyRequests)]
+    [InlineData(HttpStatusCode.RequestTimeout)]
+    public async Task ExtractCoverImageAsync_TemporaryServerError_ThrowsSoTheCallerRetriesLater(HttpStatusCode status)
+    {
+        var parser = new HtmlBookParser(new HttpClient(new CoverStatusHandler(status)));
+
+        await Should.ThrowAsync<IOException>(() => parser.ExtractCoverImageAsync("https://example.com/article"));
+    }
+
+    [Fact]
+    public async Task ExtractCoverImageAsync_ImageNotFound_ReturnsNoCover()
+    {
+        var parser = new HtmlBookParser(new HttpClient(new CoverStatusHandler(HttpStatusCode.NotFound)));
+
+        (await parser.ExtractCoverImageAsync("https://example.com/article")).ShouldBeNull();
+    }
+
     private sealed class OfflineHandler : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
