@@ -19,7 +19,7 @@ public static class BookRecordStore
             if (File.Exists(StorePath))
             {
                 string json = File.ReadAllText(StorePath);
-                return JsonSerializer.Deserialize<List<BookRecord>>(json) ?? [];
+                return JsonSerializer.Deserialize(json, AppJsonContext.Default.ListBookRecord) ?? [];
             }
         }
         catch (Exception ex)
@@ -36,7 +36,7 @@ public static class BookRecordStore
             string? directory = Path.GetDirectoryName(StorePath);
             if (directory != null) Directory.CreateDirectory(directory);
             string tempPath = StorePath + ".tmp";
-            string json = JsonSerializer.Serialize(records, new JsonSerializerOptions { WriteIndented = true });
+            string json = JsonSerializer.Serialize(records, AppJsonContext.Default.ListBookRecord);
             File.WriteAllText(tempPath, json);
             File.Move(tempPath, StorePath, overwrite: true);
         }

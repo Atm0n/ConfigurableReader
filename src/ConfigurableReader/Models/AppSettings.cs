@@ -32,7 +32,7 @@ public class AppSettings
             if (File.Exists(SettingsPath))
             {
                 string json = File.ReadAllText(SettingsPath);
-                var settings = JsonSerializer.Deserialize<AppSettings>(json) ?? new AppSettings();
+                var settings = JsonSerializer.Deserialize(json, AppJsonContext.Default.AppSettings) ?? new AppSettings();
                 settings.KeyBindings ??= KeyBindingsConfig.GetDefaultBindings();
                 return settings;
             }
@@ -51,7 +51,7 @@ public class AppSettings
             string? directory = Path.GetDirectoryName(SettingsPath);
             if (directory != null) Directory.CreateDirectory(directory);
             string tempPath = SettingsPath + ".tmp";
-            string json = JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true });
+            string json = JsonSerializer.Serialize(this, AppJsonContext.Default.AppSettings);
             File.WriteAllText(tempPath, json);
             File.Move(tempPath, SettingsPath, overwrite: true);
         }

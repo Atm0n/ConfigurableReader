@@ -6,7 +6,27 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <ApplicationIcon>icon.ico</ApplicationIcon>
+    <!-- Ship resources only for the UI languages the app supports (see AppConstants.SupportedLanguages). -->
+    <SatelliteResourceLanguages>en;es;ca</SatelliteResourceLanguages>
   </PropertyGroup>
+
+  <!-- Release downloads: no debug symbols. Native packages (SkiaSharp, HarfBuzz) alone add ~100 MB of .pdb files. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+
+  <!-- Release downloads (dotnet publish -r <rid>): remove unused parts of the .NET runtime, which
+       roughly halves the download. "partial" only trims the framework itself; the app and its
+       third-party libraries (parsers, gamepad) are shipped untouched, so their reflection keeps working. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release' and '$(RuntimeIdentifier)' != ''">
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+  </PropertyGroup>
+  <Target Name="ExcludeSymbolsFromPublish" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(Configuration)' == 'Release'">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.pdb'" />
+    </ItemGroup>
+  </Target>
 
   <ItemGroup>
     <PackageReference Include="Avalonia" />
