@@ -4,7 +4,7 @@ using System.IO;
 namespace ConfigurableReader.Common;
 
 /// <summary>
-/// Minimal file logger. Writes to %APPDATA%\ConfigurableReader\logs\app.log (rotated at 1 MB)
+/// Minimal file logger. Writes to <see cref="AppPaths.LogDirectory"/>/app.log (rotated at 1 MB)
 /// and mirrors every entry to the debug output. Logging never throws.
 /// </summary>
 public static class AppLog
@@ -12,12 +12,9 @@ public static class AppLog
     private const long MaxLogSizeBytes = 1024 * 1024;
     private static readonly object Lock = new();
 
-    public static string LogDirectory { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "ConfigurableReader",
-        "logs");
+    public static string LogDirectory => AppPaths.LogDirectory;
 
-    public static string LogFilePath { get; } = Path.Combine(LogDirectory, "app.log");
+    public static string LogFilePath => Path.Combine(LogDirectory, "app.log");
 
     public static void Info(string message) => Write("INFO", message, null);
 

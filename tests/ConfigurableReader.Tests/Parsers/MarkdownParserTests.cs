@@ -1,4 +1,5 @@
 using ConfigurableReader.Parsers.Markdown;
+using ConfigurableReader.Tests.TestSupport;
 using Shouldly;
 
 namespace ConfigurableReader.Tests.Parsers;
@@ -8,20 +9,40 @@ public class MarkdownParserTests
     [Fact]
     public async Task CreateSourceAsync_ReadsAndNormalizesMarkdown()
     {
-        // Arrange
-        string tempFile = Path.GetTempFileName() + ".md";
-        await File.WriteAllTextAsync(tempFile, "# Hello\n\nThis is **Markdown**.", TestContext.Current.CancellationToken);
+        string text = await ParseAsync("# Hello\n\nThis is **Markdown**.");
 
-        var parser = new MarkdownBookParser();
-
-        // Act
-        using var source = await parser.CreateSourceAsync(tempFile);
-        var text = await source.GetTextAsync(0, source.TotalLength);
-
-        // Assert
         text.ShouldContain("Hello");
         text.ShouldContain("This is Markdown.");
+    }
 
-        File.Delete(tempFile);
+    [Fact]
+    public async Task CreateSourceAsync_StripsMarkupButKeepsReadableText()
+    {
+        string text = await ParseAsync("""
+            ## Shopping list
+
+            - [Apples](https://example.com/apples)
+            - *Bread*
+
+            > Quoted `code` line
+            """);
+
+        text.ShouldBe("Shopping list Apples Bread Quoted code line");
+    }
+
+    [Fact]
+    public void SupportedExtensions_IncludeBothCommonMarkdownExtensions()
+    {
+        new MarkdownBookParser().SupportedExtensions.ShouldBe([".md", ".markdown"], ignoreOrder: true);
+    }
+
+    private static async Task<string> ParseAsync(string markdown)
+    {
+        using var temp = new TempDirectory();
+        string path = temp.File("doc.md");
+        await File.WriteAllTextAsync(path, markdown, TestContext.Current.CancellationToken);
+
+        using var source = await new MarkdownBookParser().CreateSourceAsync(path);
+        return await source.GetTextAsync(0, source.TotalLength);
     }
 }

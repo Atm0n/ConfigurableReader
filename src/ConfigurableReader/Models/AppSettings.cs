@@ -23,10 +23,7 @@ public class AppSettings
     public double FocusRulerHeightMultiplier { get; set; } = 1.8;
     public KeyBindingsConfig KeyBindings { get; set; } = KeyBindingsConfig.GetDefaultBindings();
 
-    private static readonly string SettingsPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "ConfigurableReader",
-        "settings.json");
+    private static string SettingsPath => Common.AppPaths.SettingsFile;
 
     public static AppSettings Load()
     {

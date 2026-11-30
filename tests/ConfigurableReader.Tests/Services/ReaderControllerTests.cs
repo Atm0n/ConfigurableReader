@@ -1,9 +1,13 @@
 using ConfigurableReader.Core;
+using ConfigurableReader.Models;
+using ConfigurableReader.Parsers.Txt;
 using ConfigurableReader.Services;
+using ConfigurableReader.Tests.TestSupport;
 using Shouldly;
 
 namespace ConfigurableReader.Tests.Services;
 
+[Collection(AppDataCollection.Name)]
 public class ReaderControllerTests
 {
     [Fact]
@@ -100,5 +104,83 @@ public class ReaderControllerTests
         ReaderController.PathsEqual("https://example.com/Article", "https://example.com/article").ShouldBeFalse();
         ReaderController.PathsEqual(null, null).ShouldBeTrue();
         ReaderController.PathsEqual("a.txt", null).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task OpenBookAsync_WhileAnotherBookIsOpen_SavesThatBooksPosition()
+    {
+        using var temp = new TempDirectory();
+        string first = await WriteBookAsync(temp, "first.txt");
+        string second = await WriteBookAsync(temp, "second.txt");
+        var (controller, reader) = CreateControllerWithTxtParser();
+
+        await controller.OpenBookAsync(first);
+        await reader.ResetPositionAsync(1_234);
+        await controller.OpenBookAsync(second);
+
+        // In memory and on disk: switching books must not lose the place in the first one.
+        controller.GetOrCreateRecord(first).ScrollPosition.ShouldBe(1_234);
+        BookRecordStore.Load().Single(r => ReaderController.PathsEqual(r.FilePath, first)).ScrollPosition.ShouldBe(1_234);
+    }
+
+    [Fact]
+    public async Task OpenBookAsync_ReopeningABook_ResumesAtSavedPosition()
+    {
+        using var temp = new TempDirectory();
+        string first = await WriteBookAsync(temp, "resume-a.txt");
+        string second = await WriteBookAsync(temp, "resume-b.txt");
+        var (controller, reader) = CreateControllerWithTxtParser();
+
+        await controller.OpenBookAsync(first);
+        await reader.ResetPositionAsync(2_000);
+        await controller.OpenBookAsync(second);
+        await controller.OpenBookAsync(first);
+
+        reader.CurrentPosition.ShouldBe(2_000);
+    }
+
+    [Fact]
+    public async Task OpenBookAsync_RecordsTitleAndLength()
+    {
+        using var temp = new TempDirectory();
+        string path = await WriteBookAsync(temp, "My Novel.txt");
+        var (controller, _) = CreateControllerWithTxtParser();
+
+        string title = await controller.OpenBookAsync(path);
+
+        title.ShouldBe("My Novel"); // plain text has no metadata: falls back to the file name
+        controller.CurrentRecord.ShouldNotBeNull();
+        controller.CurrentRecord.TotalLength.ShouldBe(BookLength);
+    }
+
+    [Fact]
+    public async Task RemoveBookRecord_ForTheOpenBook_ClearsCurrentBook()
+    {
+        using var temp = new TempDirectory();
+        string path = await WriteBookAsync(temp, "remove-me.txt");
+        var (controller, _) = CreateControllerWithTxtParser();
+        await controller.OpenBookAsync(path);
+
+        controller.RemoveBookRecord(controller.CurrentRecord!);
+
+        controller.CurrentBookFilePath.ShouldBeNull();
+        BookRecordStore.Load().ShouldNotContain(r => ReaderController.PathsEqual(r.FilePath, path));
+    }
+
+    private const int BookLength = 5_000;
+
+    private static (ReaderController Controller, ReaderService Reader) CreateControllerWithTxtParser()
+    {
+        var registry = new DocumentRegistry();
+        registry.RegisterParser(new TxtBookParser());
+        var reader = new ReaderService();
+        return (new ReaderController(registry, reader), reader);
+    }
+
+    private static async Task<string> WriteBookAsync(TempDirectory temp, string name)
+    {
+        string path = temp.File(name);
+        await File.WriteAllTextAsync(path, new string('w', BookLength), TestContext.Current.CancellationToken);
+        return path;
     }
 }

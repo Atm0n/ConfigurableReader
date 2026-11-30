@@ -116,4 +116,34 @@ public class SpeedReadingProcessorTests
         spans[1].Index.ShouldBe(6);
         spans[1].Length.ShouldBe(3);
     }
+
+    /// <summary>
+    /// The renderer draws <see cref="SpeedReadingProcessor.ProcessText"/> segments but positions
+    /// the scrolling text with a layout built from <see cref="SpeedReadingProcessor.GetBoldSpans"/>.
+    /// If the two ever disagree, bold glyphs are measured with the wrong width and the text drifts.
+    /// </summary>
+    [Theory]
+    [InlineData("The quick brown fox jumps over the lazy dog.", 0.5)]
+    [InlineData("Àlgebra, pingüí i camió: l'últim exemple!", 0.4)]
+    [InlineData("Numbers 123 and symbols #$% stay normal; a I o.", 0.1)]
+    [InlineData("  leading and trailing spaces  ", 1.0)]
+    [InlineData("Ünïcödé — dashes… and “quotes”", 0.75)]
+    [InlineData("", 0.5)]
+    public void ProcessText_And_GetBoldSpans_AlwaysAgree(string text, double ratio)
+    {
+        var segments = SpeedReadingProcessor.ProcessText(text, ratio);
+        var spans = SpeedReadingProcessor.GetBoldSpans(text, ratio);
+
+        string.Concat(segments.Select(s => s.Text)).ShouldBe(text); // segmentation is lossless
+
+        var boldFromSegments = new List<(int Index, int Length)>();
+        int offset = 0;
+        foreach (var segment in segments)
+        {
+            if (segment.IsBold) boldFromSegments.Add((offset, segment.Text.Length));
+            offset += segment.Text.Length;
+        }
+
+        spans.ShouldBe(boldFromSegments);
+    }
 }

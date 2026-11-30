@@ -10,10 +10,7 @@ namespace ConfigurableReader.Models;
 /// </summary>
 public static class BookRecordStore
 {
-    private static readonly string StorePath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "ConfigurableReader",
-        "bookrecords.json");
+    private static string StorePath => Common.AppPaths.BookRecordsFile;
 
     public static List<BookRecord> Load()
     {

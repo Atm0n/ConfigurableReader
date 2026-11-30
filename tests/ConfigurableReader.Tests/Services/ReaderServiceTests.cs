@@ -147,4 +147,95 @@ public class ReaderServiceTests
         await service.PendingBufferSlide.ShouldNotBeNull();
         service.BufferStartPosition.ShouldBe(45_000 - 25_000);
     }
+
+    [Fact]
+    public async Task Advance_ReachingEndOfBook_PausesAndRaisesEndOfBook()
+    {
+        var service = new ReaderService();
+        await service.SetSourceAsync(new MemoryBookSource(new string('x', 1_000)), 990);
+        service.IsPaused = false;
+        bool endReached = false, startReached = false;
+        service.EndOfBookReached += () => endReached = true;
+        service.StartOfBookReached += () => startReached = true;
+
+        service.Advance(500.0, (_, _) => (1_000, 0.0, true));
+
+        service.CurrentPosition.ShouldBe(1_000);
+        service.IsPaused.ShouldBeTrue();
+        endReached.ShouldBeTrue();
+        startReached.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task Advance_WhilePaused_DoesNotMove()
+    {
+        var service = new ReaderService();
+        await service.SetSourceAsync(new MemoryBookSource("some text"), 3);
+
+        service.Advance(100.0, (pos, _) => (pos + 5, 0.0, false));
+
+        service.CurrentPosition.ShouldBe(3);
+    }
+
+    [Fact]
+    public async Task ResetPositionAsync_OutsideBuffer_ReloadsBufferAroundNewPosition()
+    {
+        string book = AlphabetText(200_000);
+        var service = new ReaderService();
+        await service.SetSourceAsync(new MemoryBookSource(book), 0);
+        service.BufferStartPosition.ShouldBe(0);
+
+        await service.ResetPositionAsync(150_000);
+
+        service.CurrentPosition.ShouldBe(150_000);
+        service.BufferStartPosition.ShouldBe(125_000); // centred: position - half the 50k buffer
+        service.BufferText[150_000 - service.BufferStartPosition].ShouldBe(book[150_000]);
+    }
+
+    [Fact]
+    public async Task ResetPositionAsync_IsClampedToBookBounds()
+    {
+        var service = new ReaderService();
+        await service.SetSourceAsync(new MemoryBookSource(new string('x', 1_000)), 0);
+
+        await service.ResetPositionAsync(-50);
+        service.CurrentPosition.ShouldBe(0);
+
+        await service.ResetPositionAsync(5_000);
+        service.CurrentPosition.ShouldBe(1_000);
+    }
+
+    [Fact]
+    public async Task ResetPositionAsync_StaleSlowLoad_DoesNotOverwriteNewerBuffer()
+    {
+        // A jump far ahead starts a slow read; a second jump back finishes first.
+        // When the slow read finally completes, its result must be discarded.
+        string book = AlphabetText(200_000);
+        var slowRead = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var source = new Mock<IBookSource>();
+        source.Setup(s => s.TotalLength).Returns(book.Length);
+        source.Setup(s => s.GetTextAsync(It.IsAny<int>(), It.IsAny<int>()))
+              .Returns<int, int>((start, count) => start == 125_000
+                  ? slowRead.Task
+                  : Task.FromResult(book.Substring(start, Math.Min(count, book.Length - start))));
+
+        var service = new ReaderService();
+        await service.SetSourceAsync(source.Object, 0);
+        await service.ResetPositionAsync(100_000); // move the buffer away from the start
+
+        Task slowJump = service.ResetPositionAsync(150_000);
+        await service.ResetPositionAsync(10);
+        slowRead.SetResult(book.Substring(125_000, 50_000));
+        await slowJump;
+
+        service.BufferStartPosition.ShouldBe(0);
+        service.BufferText[10].ShouldBe(book[10]);
+    }
+
+    /// <summary>Text where every position has a predictable character, so slices can be verified.</summary>
+    private static string AlphabetText(int length) =>
+        string.Create(length, 0, (span, _) =>
+        {
+            for (int i = 0; i < span.Length; i++) span[i] = (char)('a' + i % 26);
+        });
 }

@@ -14,10 +14,7 @@ namespace ConfigurableReader.Services;
 
 public class CoverService
 {
-    private static readonly string DefaultCoversDirectory = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "ConfigurableReader",
-        "Covers");
+    private static string DefaultCoversDirectory => AppPaths.CoversDirectory;
 
     /// <summary>
     /// How long a "this book has no cover" result is trusted before the parser is asked again.
