@@ -85,6 +85,9 @@
     <sys:String x:Key="ModeFocusRuler">Regla de enfoque</sys:String>
     <sys:String x:Key="ModeRsvp">Lectura rápida RSVP</sys:String>
     <sys:String x:Key="RsvpWpmLabel">PPM:</sys:String>
+    <sys:String x:Key="ReadingStatsWpm">{0} PPM</sys:String>
+    <sys:String x:Key="ReadingStatsWpmTimeLeft">{0} PPM • ~{1} restantes</sys:String>
+    <sys:String x:Key="FontDefault">Predeterminada</sys:String>
 
     <!-- Web / HTML Reader -->
     <sys:String x:Key="ReadWebpage">🌐 Leer página web...</sys:String>

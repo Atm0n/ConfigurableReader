@@ -29,17 +29,22 @@ public partial class MainWindow
 
     private void ApplySettings()
     {
-        FontSizeNumeric.Value = (decimal)_settings.FontSize;
+        // Restoring saved values must not fire the "user changed this" handlers: the color pickers'
+        // handlers would otherwise switch the saved theme to "Custom" on every launch.
+        using (_controller.SuppressCodeUpdates())
+        {
+            FontSizeNumeric.Value = (decimal)_settings.FontSize;
+
+            if (Color.TryParse(_settings.TextColor, out var textColor))
+                TextColorPicker.Color = textColor;
+
+            if (Color.TryParse(_settings.BackgroundColor, out var bgColor))
+                BackgroundColorPicker.Color = bgColor;
+
+            SpeedSlider.Value = _settings.ScrollSpeed;
+            FadeCheckBox.IsChecked = _settings.EnableEdgeFading;
+        }
         UpdateFontSize(_settings.FontSize);
-
-        if (Color.TryParse(_settings.TextColor, out var textColor))
-            TextColorPicker.Color = textColor;
-
-        if (Color.TryParse(_settings.BackgroundColor, out var bgColor))
-            BackgroundColorPicker.Color = bgColor;
-
-        SpeedSlider.Value = _settings.ScrollSpeed;
-        FadeCheckBox.IsChecked = _settings.EnableEdgeFading;
         UpdateEdgeFading(_settings.EnableEdgeFading);
 
         // Populate language combo from AppConstants — single source of truth

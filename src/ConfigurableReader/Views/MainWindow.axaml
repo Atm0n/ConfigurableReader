@@ -127,12 +127,12 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="models:BookRecord">
-                                    <Border Background="#333337" CornerRadius="8" Margin="10" Width="200" Height="280" BoxShadow="0 4 8 0 #40000000">
+                                    <Border Background="#333337" CornerRadius="8" Margin="10" Width="200" BoxShadow="0 4 8 0 #40000000">
                                         <Grid>
                                              <!-- The main content of the card -->
-                                            <Grid RowDefinitions="*,Auto,Auto" Margin="15">
-                                                <!-- Book Cover with Progress Bar enclosed -->
-                                                <Button Grid.Row="0" Background="#4A4A4C" CornerRadius="4" Margin="0,0,0,15" CommandParameter="{Binding}" Click="LibraryBook_Click" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Cursor="Hand" Padding="0" ClipToBounds="True">
+                                            <Grid RowDefinitions="Auto,Auto,Auto" Margin="15">
+                                                <!-- Book Cover with Progress Bar enclosed: fixed 2:3 book proportions so covers are not cropped -->
+                                                <Button Grid.Row="0" Background="#4A4A4C" CornerRadius="4" Margin="0,0,0,12" CommandParameter="{Binding}" Click="LibraryBook_Click" Width="170" Height="255" HorizontalAlignment="Center" Cursor="Hand" Padding="0" ClipToBounds="True">
                                                     <Grid>
                                                         <!-- Actual Book Cover Art -->
                                                         <Image Source="{Binding CoverBitmap}" Stretch="UniformToFill" IsVisible="{Binding HasCoverBitmap}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
@@ -149,10 +149,11 @@
                                                 </Button>
                                                 
                                                 <!-- Details -->
-                                                <TextBlock Grid.Row="1" Text="{Binding DisplayTitle}" FontWeight="SemiBold" FontSize="16" Foreground="#F1F1F1" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" Margin="0,0,0,5"/>
+                                                <!-- Height reserves two lines so every card is the same size -->
+                                                <TextBlock Grid.Row="1" Text="{Binding DisplayTitle}" FontWeight="SemiBold" FontSize="16" Foreground="#F1F1F1" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" Height="44" Margin="0,0,0,5"/>
                                                 <StackPanel Grid.Row="2" Orientation="Horizontal">
                                                     <TextBlock Text="{DynamicResource LastReadPrefix}" FontSize="12" Foreground="#AAAAAA" Margin="0,0,4,0"/>
-                                                    <TextBlock Text="{Binding LastReadDate, StringFormat=' {0:MMM dd, yyyy}'}" FontSize="12" Foreground="#AAAAAA"/>
+                                                    <TextBlock Text="{Binding LastReadDate, StringFormat=' {0:d}'}" FontSize="12" Foreground="#AAAAAA"/>
                                                 </StackPanel>
                                             </Grid>
                                             
@@ -248,7 +249,7 @@
                             <StackPanel Orientation="Horizontal" Spacing="10">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="{DynamicResource Font}" Classes="LabelStyle"/>
-                                    <ComboBox Name="FontComboBox" Width="180" SelectionChanged="FontComboBox_SelectionChanged" Focusable="False"/>
+                                    <ComboBox Name="FontComboBox" Width="180" PlaceholderText="{DynamicResource FontDefault}" SelectionChanged="FontComboBox_SelectionChanged" Focusable="False"/>
                                 </StackPanel>
 
                                 <StackPanel Orientation="Horizontal">

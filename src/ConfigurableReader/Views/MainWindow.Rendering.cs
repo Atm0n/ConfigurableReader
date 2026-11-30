@@ -4,6 +4,7 @@ using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
 using ConfigurableReader.Common;
 using ConfigurableReader.Core;
+using ConfigurableReader.Services;
 using System;
 
 namespace ConfigurableReader.Views;
@@ -38,6 +39,14 @@ public partial class MainWindow
     private void InitializeRendering()
     {
         MainTextBlock.RenderTransform = _textTranslateTransform;
+
+        // Keep the line vertically centred when the reading area resizes while paused
+        // (settings drawer collapsing, window resize, Zen mode); otherwise only the
+        // animation loop would reposition it.
+        ReadingAreaCanvas.SizeChanged += (_, _) =>
+        {
+            if (_settings.ReadingMode != "RSVP") UpdateRenderTransform();
+        };
     }
 
     public void StartAnimationLoop()
@@ -370,54 +379,35 @@ public partial class MainWindow
     {
         if (_readerService.TotalLength <= 0 || ReadingStatsText == null) return;
 
+        // Standard typographic convention: 5 characters per word.
+        const double charsPerWord = 5.0;
+        double wpm;
         if (_settings.ReadingMode == "RSVP")
         {
-            double rsvpWpm = _settings.RsvpWpm;
-            int remaining = Math.Max(0, _readerService.TotalLength - _readerService.CurrentPosition);
-            double remainingWords = remaining / 5.0;
-            if (rsvpWpm > 0 && remainingWords > 0)
-            {
-                double minutesRemaining = remainingWords / rsvpWpm;
-                int totalMinutes = (int)Math.Ceiling(minutesRemaining);
-
-                string timeEst = totalMinutes >= 60
-                    ? $"{totalMinutes / 60}h {totalMinutes % 60}m"
-                    : $"{totalMinutes}m";
-
-                ReadingStatsText.Text = $"{rsvpWpm:F0} WPM • ~{timeEst} left";
-            }
-            else
-            {
-                ReadingStatsText.Text = $"{rsvpWpm:F0} WPM";
-            }
-            return;
+            wpm = _settings.RsvpWpm;
+        }
+        else
+        {
+            // Average character width for proportional Latin fonts is approx 0.55 * fontSize.
+            double fontSize = MainTextBlock.FontSize > 0 ? MainTextBlock.FontSize : 48;
+            double charsPerSecond = SpeedSlider.Value / Math.Max(1.0, fontSize * 0.55);
+            wpm = charsPerSecond * 60.0 / charsPerWord;
         }
 
-        double speedPixels = SpeedSlider.Value;
-        double fontSize = MainTextBlock.FontSize > 0 ? MainTextBlock.FontSize : 48;
-
-        // Average character width for proportional Latin fonts is approx 0.55 * fontSize
-        double avgCharWidth = fontSize * 0.55;
-        double charsPerSecond = speedPixels / Math.Max(1.0, avgCharWidth);
-
-        // Standard typographic calculation: 5 characters per word
-        double wpm = (charsPerSecond * 60.0) / 5.0;
-
         int remainingChars = Math.Max(0, _readerService.TotalLength - _readerService.CurrentPosition);
-        if (charsPerSecond > 0 && remainingChars > 0)
+        string wpmText = wpm.ToString("F0", System.Globalization.CultureInfo.CurrentCulture);
+        if (wpm > 0 && remainingChars > 0)
         {
-            double secondsRemaining = remainingChars / charsPerSecond;
-            int totalMinutes = (int)Math.Ceiling(secondsRemaining / 60.0);
-
+            int totalMinutes = (int)Math.Ceiling(remainingChars / charsPerWord / wpm);
             string timeEst = totalMinutes >= 60
                 ? $"{totalMinutes / 60}h {totalMinutes % 60}m"
                 : $"{totalMinutes}m";
 
-            ReadingStatsText.Text = $"{wpm:F0} WPM • ~{timeEst} left";
+            ReadingStatsText.Text = string.Format(LocalizationService.GetString("ReadingStatsWpmTimeLeft"), wpmText, timeEst);
         }
         else
         {
-            ReadingStatsText.Text = $"{wpm:F0} WPM";
+            ReadingStatsText.Text = string.Format(LocalizationService.GetString("ReadingStatsWpm"), wpmText);
         }
     }
 

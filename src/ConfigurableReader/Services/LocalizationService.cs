@@ -47,6 +47,30 @@ public static class LocalizationService
         };
 
         Application.Current.Resources.MergedDictionaries.Add(resourceInclude);
+
+        ApplyCulture(languageCode);
+    }
+
+    /// <summary>
+    /// Formats numbers and dates in the chosen app language rather than the OS regional settings,
+    /// so an English UI doesn't show "42,0%" or Catalan month names.
+    /// </summary>
+    internal static void ApplyCulture(string languageCode)
+    {
+        CultureInfo culture;
+        try
+        {
+            culture = CultureInfo.GetCultureInfo(languageCode);
+        }
+        catch (CultureNotFoundException)
+        {
+            return;
+        }
+
+        CultureInfo.CurrentCulture = culture;
+        CultureInfo.CurrentUICulture = culture;
+        CultureInfo.DefaultThreadCurrentCulture = culture;
+        CultureInfo.DefaultThreadCurrentUICulture = culture;
     }
 
     public static string GetSystemLanguage()
