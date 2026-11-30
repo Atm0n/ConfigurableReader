@@ -6,6 +6,8 @@
 
 A modern, highly customizable desktop reading application built with [.NET 11](https://dotnet.microsoft.com/) and [Avalonia UI](https://github.com/AvaloniaUI/Avalonia). Designed for comfortable, hands-free reading, rapid comprehension, and effortless book management from either your desk or couch.
 
+![Continuous scroll: a line of Pride and Prejudice gliding across the screen](docs/screenshots/scrolling.gif)
+
 ![The library: a bookshelf of covers with reading progress](docs/screenshots/library.png)
 
 ---
