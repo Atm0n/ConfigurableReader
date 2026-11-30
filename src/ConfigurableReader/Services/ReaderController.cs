@@ -106,6 +106,11 @@ public class ReaderController
         // Parse first: if this throws, the previously opened book stays current
         // and no library record is created for the failed path.
         var source = await _documentRegistry.CreateSourceAsync(filePath);
+
+        // Persist progress in the book being replaced (opening a file or URL from inside the
+        // reader, or drag & drop), otherwise that position is lost.
+        SaveCurrentPosition();
+
         CurrentBookFilePath = filePath;
         var record = GetOrCreateRecord(filePath);
 

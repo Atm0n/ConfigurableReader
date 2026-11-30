@@ -28,11 +28,11 @@ A modern, highly customizable desktop reading application built with [.NET 11](h
 ### 🎨 Themes & Typography Customization
 - **9 Curated Reading Themes:** Dark, Light, Sepia, Nord, Solarized Dark, Dracula, Cyberpunk, Forest, and Monochrome.
 - **Full Styling Freedom:** Custom text and background color pickers, font family selector, custom font sizes (including high-accessibility sizing), and edge fade gradient controls.
-- **Zen Mode (<kbd>F11</kbd> / <kbd>Z</kbd>):** Distraction-free full-screen reading mode that hides toolbars and chrome for pure immersion.
+- **Zen Mode (<kbd>F11</kbd>, <kbd>Esc</kbd> to exit):** Distraction-free full-screen reading mode that hides toolbars and chrome for pure immersion.
 
 ### 📊 Reading Statistics & Live Analytics
-- **Live WPM Calculation:** Real-time reading speed metrics based on actual words scrolled or displayed.
-- **Session Tracking:** Tracks reading duration, total words read, and calculates estimated time to finish the book.
+- **Live WPM Estimate:** Real-time reading speed shown in the status bar (exact in RSVP mode; estimated from font size in scrolling modes).
+- **Time Remaining:** Estimated time to finish the book at your current speed.
 
 ### 🧭 Navigation & Bookmarks
 - **Table of Contents:** Live chapter tree for EPUB, PDF, and structured HTML articles.

@@ -51,6 +51,47 @@ public class ReaderServiceTests
     }
 
     [Fact]
+    public async Task AdvanceSigned_DirectionFollowsSign_NotIsReversing()
+    {
+        var service = new ReaderService();
+        var mockSource = new Mock<IBookSource>();
+        mockSource.Setup(s => s.TotalLength).Returns(1000);
+        mockSource.Setup(s => s.GetTextAsync(It.IsAny<int>(), It.IsAny<int>()))
+                  .ReturnsAsync("Sample text buffer");
+        await service.SetSourceAsync(mockSource.Object, 100);
+        service.IsPaused = false;
+        service.IsReversing = true; // still easing out of forward motion
+
+        double? receivedOffset = null;
+        service.AdvanceSigned(7.0, (pos, offset) => { receivedOffset = offset; return (pos + 3, 0.0, false); });
+
+        receivedOffset.ShouldBe(7.0);
+        service.CurrentPosition.ShouldBe(103);
+    }
+
+    [Fact]
+    public async Task AdvanceSigned_NegativeHittingStart_RaisesStartOfBook()
+    {
+        var service = new ReaderService();
+        var mockSource = new Mock<IBookSource>();
+        mockSource.Setup(s => s.TotalLength).Returns(1000);
+        mockSource.Setup(s => s.GetTextAsync(It.IsAny<int>(), It.IsAny<int>()))
+                  .ReturnsAsync("Sample text buffer");
+        await service.SetSourceAsync(mockSource.Object, 5);
+        service.IsPaused = false;
+
+        bool startReached = false, endReached = false;
+        service.StartOfBookReached += () => startReached = true;
+        service.EndOfBookReached += () => endReached = true;
+
+        service.AdvanceSigned(-50.0, (_, _) => (0, 0.0, true));
+
+        startReached.ShouldBeTrue();
+        endReached.ShouldBeFalse();
+        service.IsPaused.ShouldBeTrue();
+    }
+
+    [Fact]
     public async Task AdvanceToPosition_UpdatesPositionAndHandlesEof()
     {
         // Arrange

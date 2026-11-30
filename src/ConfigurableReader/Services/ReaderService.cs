@@ -84,10 +84,18 @@ public class ReaderService : IDisposable
     /// using the rendered text layout for accurate kerning-aware mapping.
     /// </summary>
     public void Advance(double pixels, Func<int, double, (int newPos, double newOffset, bool eof)> mapPixelsToPosition)
+        => AdvanceSigned(_isReversing ? -pixels : pixels, mapPixelsToPosition);
+
+    /// <summary>
+    /// Moves the reading position by a signed pixel amount: positive moves forward, negative
+    /// moves backward, regardless of <see cref="IsReversing"/>. Lets the renderer ease the
+    /// velocity smoothly through zero when the direction flips.
+    /// </summary>
+    public void AdvanceSigned(double signedPixels, Func<int, double, (int newPos, double newOffset, bool eof)> mapPixelsToPosition)
     {
         if (_isPaused || _source == null || string.IsNullOrEmpty(_buffer)) return;
 
-        var result = mapPixelsToPosition(_currentPosition, _isReversing ? -pixels + _subCharOffset : pixels + _subCharOffset);
+        var result = mapPixelsToPosition(_currentPosition, signedPixels + _subCharOffset);
 
         _currentPosition = result.newPos;
         _subCharOffset = result.newOffset;
@@ -95,10 +103,11 @@ public class ReaderService : IDisposable
         // Check if we need to slide the buffer
         CheckBufferBoundaries();
 
-        if (result.eof || _currentPosition >= TotalLength || (_isReversing && _currentPosition <= 0))
+        bool movingBackward = signedPixels < 0;
+        if (result.eof || _currentPosition >= TotalLength || (movingBackward && _currentPosition <= 0))
         {
             _isPaused = true;
-            if (_isReversing) StartOfBookReached?.Invoke();
+            if (movingBackward) StartOfBookReached?.Invoke();
             else EndOfBookReached?.Invoke();
         }
 

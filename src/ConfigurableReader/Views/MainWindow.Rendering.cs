@@ -20,6 +20,21 @@ public partial class MainWindow
     private double _rsvpRemainingDelayMs = 0;
     private RsvpWord? _currentRsvpWord;
 
+    // Smoothing state for the scrolling ticker.
+    // Signed scroll velocity in px/s (positive = forward). Eased toward the target speed so that
+    // starting, speed changes and direction flips glide instead of snapping.
+    private double _scrollVelocity = 0;
+    // Exponentially smoothed frame delta: evens out timestamp jitter, which otherwise shows up as
+    // uneven per-frame steps (visible judder) even at a steady frame rate.
+    private double _smoothedDeltaTime = 0;
+    private TimeSpan _lastUiSyncTime = TimeSpan.Zero;
+
+    /// <summary>Time constant of the velocity easing; ~3x this is the time to reach full speed.</summary>
+    private const double VelocityEaseSeconds = 0.18;
+    private const double DeltaSmoothingFactor = 0.2;
+    /// <summary>Progress UI (slider, percentage, stats) refresh interval while playing.</summary>
+    private static readonly TimeSpan UiSyncInterval = TimeSpan.FromMilliseconds(100);
+
     private void InitializeRendering()
     {
         MainTextBlock.RenderTransform = _textTranslateTransform;
@@ -30,6 +45,8 @@ public partial class MainWindow
         if (_isAnimationLoopRunning) return;
         _isAnimationLoopRunning = true;
         _lastFrameTime = TimeSpan.Zero;
+        _smoothedDeltaTime = 0;
+        _scrollVelocity = 0; // ease in from rest
         RequestAnimationFrame(OnAnimationFrame);
     }
 
@@ -37,8 +54,7 @@ public partial class MainWindow
     {
         if (_readerService.IsPaused || string.IsNullOrEmpty(_readerService.BufferText))
         {
-            _isAnimationLoopRunning = false;
-            _lastFrameTime = TimeSpan.Zero;
+            StopAnimationLoop();
             return;
         }
 
@@ -50,11 +66,15 @@ public partial class MainWindow
             }
             else
             {
-                double deltaTime = (timestamp - _lastFrameTime).TotalSeconds;
+                double rawDelta = (timestamp - _lastFrameTime).TotalSeconds;
                 _lastFrameTime = timestamp;
 
                 // Clamp delta to prevent huge jumps after OS hitch or tab switch
-                deltaTime = Math.Clamp(deltaTime, 0.0, 0.1);
+                rawDelta = Math.Clamp(rawDelta, 0.0, 0.1);
+                _smoothedDeltaTime = _smoothedDeltaTime <= 0
+                    ? rawDelta
+                    : _smoothedDeltaTime + (rawDelta - _smoothedDeltaTime) * DeltaSmoothingFactor;
+                double deltaTime = _smoothedDeltaTime;
 
                 if (_settings.ReadingMode == "RSVP")
                 {
@@ -62,12 +82,19 @@ public partial class MainWindow
                 }
                 else
                 {
-                    double pixelsToMove = SpeedSlider.Value * deltaTime;
+                    double targetVelocity = SpeedSlider.Value * (_readerService.IsReversing ? -1 : 1);
+                    double easing = 1 - Math.Exp(-deltaTime / VelocityEaseSeconds);
+                    _scrollVelocity += (targetVelocity - _scrollVelocity) * easing;
 
-                    UpdateDisplayedText();
-                    _readerService.Advance(pixelsToMove, MapPixelsToPosition);
+                    UpdateDisplayedText(syncSlider: false);
+                    _readerService.AdvanceSigned(_scrollVelocity * deltaTime, MapPixelsToPosition);
                     UpdateRenderTransform();
-                    UpdatePercentage();
+                }
+
+                if (timestamp - _lastUiSyncTime >= UiSyncInterval)
+                {
+                    _lastUiSyncTime = timestamp;
+                    SyncProgressUi();
                 }
             }
         }
@@ -82,9 +109,33 @@ public partial class MainWindow
         }
         else
         {
-            _isAnimationLoopRunning = false;
-            _lastFrameTime = TimeSpan.Zero;
+            StopAnimationLoop();
         }
+    }
+
+    private void StopAnimationLoop()
+    {
+        _isAnimationLoopRunning = false;
+        _lastFrameTime = TimeSpan.Zero;
+        _lastUiSyncTime = TimeSpan.Zero;
+        _scrollVelocity = 0;
+        // Progress UI is throttled while playing; make sure it shows the exact final position.
+        SyncProgressUi();
+    }
+
+    /// <summary>
+    /// Updates the position slider, percentage and reading stats. Called at a throttled rate while
+    /// playing: doing it every frame forces layout of the toolbar and allocates strings per frame,
+    /// which causes GC pauses and dropped frames in the ticker.
+    /// </summary>
+    private void SyncProgressUi()
+    {
+        if (_readerService.TotalLength <= 0) return;
+        using (_controller.SuppressCodeUpdates())
+        {
+            TextSlider.Value = _readerService.CurrentPosition;
+        }
+        UpdatePercentage();
     }
 
     private void OnRsvpAnimationFrame(double deltaTime)
@@ -95,7 +146,6 @@ public partial class MainWindow
         {
             AdvanceRsvpWord();
         }
-        UpdatePercentage();
     }
 
     private void AdvanceRsvpWord()
@@ -152,7 +202,9 @@ public partial class MainWindow
 
     private (int newPos, double newOffset, bool eof) MapPixelsToPosition(int currentPos, double targetOffset)
     {
-        if (_currentTextLayout == null || MainTextBlock.Text == null) return (currentPos, 0, false);
+        // Check our own layout state, not MainTextBlock.Text: in Speed Reading mode the text is
+        // supplied through Inlines and Text is null, which would freeze the ticker.
+        if (_currentTextLayout == null || _currentRenderedText == null) return (currentPos, 0, false);
 
         int localIndex = Math.Clamp(currentPos - _renderedBasePosition, 0, _currentRenderedText?.Length ?? 0);
 
@@ -173,7 +225,7 @@ public partial class MainWindow
 
     private void UpdateRenderTransform()
     {
-        if (_currentTextLayout == null || string.IsNullOrEmpty(_readerService.BufferText) || MainTextBlock.Text == null) return;
+        if (_currentTextLayout == null || string.IsNullOrEmpty(_readerService.BufferText) || _currentRenderedText == null) return;
 
         int localIndex = Math.Clamp(_readerService.CurrentPosition - _renderedBasePosition, 0, _currentRenderedText?.Length ?? 0);
         var rect = _currentTextLayout.HitTestTextPosition(localIndex);
@@ -189,7 +241,7 @@ public partial class MainWindow
         }
     }
 
-    private void UpdateDisplayedText()
+    private void UpdateDisplayedText(bool syncSlider = true)
     {
         if (string.IsNullOrEmpty(_readerService.BufferText)) return;
 
@@ -296,6 +348,7 @@ public partial class MainWindow
             }
         }
 
+        if (!syncSlider) return;
         using (_controller.SuppressCodeUpdates())
         {
             TextSlider.Value = _readerService.CurrentPosition;
