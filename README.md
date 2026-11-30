@@ -1,5 +1,9 @@
 # ConfigurableReader
 
+[![CI Build & Test](https://github.com/Atm0n/ConfigurableReader/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/Atm0n/ConfigurableReader/actions/workflows/build.yml)
+[![Latest release](https://img.shields.io/github/v/release/Atm0n/ConfigurableReader)](https://github.com/Atm0n/ConfigurableReader/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 A modern, highly customizable desktop reading application built with [.NET 11](https://dotnet.microsoft.com/) and [Avalonia UI](https://github.com/AvaloniaUI/Avalonia). Designed for comfortable, hands-free reading, rapid comprehension, and effortless book management from either your desk or couch.
 
 ---
@@ -73,6 +77,8 @@ A modern, highly customizable desktop reading application built with [.NET 11](h
 | <kbd>+</kbd> / <kbd>-</kbd> | Increase / Decrease scroll speed (or RSVP WPM) |
 | <kbd>I</kbd> | Show About / Info dialog |
 
+All keyboard shortcuts can be rebound with <kbd>K</kbd>. Speed Reading (bold word starts) is toggled in the Settings drawer (<kbd>S</kbd>).
+
 ### Gamepad Controls
 
 | Button | Action |
@@ -95,7 +101,28 @@ A modern, highly customizable desktop reading application built with [.NET 11](h
 
 ---
 
-## 🚀 Getting Started
+## 📥 Installation
+
+Download the latest build for your platform from the [Releases page](https://github.com/Atm0n/ConfigurableReader/releases/latest). Builds are self-contained, so no .NET installation is needed.
+
+| Platform | File | How to run |
+| :--- | :--- | :--- |
+| Windows | `ConfigurableReader-Windows-x64.zip` | Extract and run `ConfigurableReader.exe` |
+| Linux | `ConfigurableReader-Linux-x64.zip` | Extract and run `./ConfigurableReader` |
+| macOS (Apple Silicon) | `ConfigurableReader-macOS-arm64.zip` | Extract and run `./ConfigurableReader` |
+| macOS (Intel) | `ConfigurableReader-macOS-x64.zip` | Extract and run `./ConfigurableReader` |
+
+> [!NOTE]
+> The builds are not code-signed.
+> - **Windows:** SmartScreen may warn on first launch. Choose *More info → Run anyway*.
+> - **macOS:** Gatekeeper blocks downloaded binaries. Clear the quarantine flag on the extracted folder first:
+>   ```bash
+>   xattr -dr com.apple.quarantine ./ConfigurableReader-macOS-arm64
+>   ```
+
+---
+
+## 🚀 Building from Source
 
 ### Prerequisites
 - [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0)
@@ -118,6 +145,26 @@ Errors are logged to `%APPDATA%\ConfigurableReader\logs\app.log` (on Linux/macOS
 
 ---
 
+## 💾 Your Data & Privacy
+
+Everything is stored locally in one folder:
+
+- **Windows:** `%APPDATA%\ConfigurableReader\`
+- **Linux / macOS:** `~/.config/ConfigurableReader/`
+
+| File / Folder | Contents |
+| :--- | :--- |
+| `settings.json` | Theme, font, speed, reading mode and key bindings |
+| `bookrecords.json` | Your library, reading positions and bookmarks (saved on pause, when switching books and on exit) |
+| `Covers/` | Cached cover images |
+| `logs/app.log` | Error log |
+
+To reset the app, close it and delete this folder. ConfigurableReader has no telemetry or accounts. The only network access is fetching web pages you open.
+
+**Portable / custom location:** set the `CONFIGURABLEREADER_DATA_DIR` environment variable to keep all data somewhere else, such as next to the app on a USB drive.
+
+---
+
 ## 🏗️ Architecture
 
 ```
@@ -132,13 +179,24 @@ ConfigurableReader/
 │   │   ├── ConfigurableReader.Parsers.Markdown/ # Markdown parsing (Markdig)
 │   │   └── ConfigurableReader.Parsers.Txt/  # Plain text source
 │   └── ConfigurableReader/              # Avalonia 12 UI Application
-│       ├── Common/                      # Constants & utilities
+│       ├── Common/                      # AppPaths (data locations), constants, logging
 │       ├── Models/                      # AppSettings, BookRecord, ReaderTheme
 │       ├── Services/                    # ReaderService, ReaderController, CoverService, GamepadService
 │       └── Views/                       # MainWindow (partial classes: Library, Input, Rendering, Bookmarks, Settings)
 └── tests/
-    └── ConfigurableReader.Tests/        # Unit tests using Shouldly & Microsoft.Testing.Platform
+    └── ConfigurableReader.Tests/        # xUnit v3 tests using Shouldly, Moq & Microsoft.Testing.Platform
 ```
+
+### Testing
+
+The test suite runs on Windows, Linux and macOS in CI for every push and pull request to `developer` and `main`. It covers:
+
+- **Parsers:** each format is tested against real files generated inside the tests (EPUB, PDF, DOCX, Markdown, HTML, TXT): text extraction, chapter order, table of contents positions and titles.
+- **Reading engine:** sliding text buffer, end/start-of-book detection, position jumps and stale background loads, and search across internal chunk boundaries.
+- **Persistence:** library and settings round-trips, recovery from corrupt files, and keeping your place when switching books.
+- **Input:** keyboard bindings and gamepad state handling (debounce, quick taps, focus loss).
+
+Tests never touch your real library: they redirect all app data to a temporary folder through `CONFIGURABLEREADER_DATA_DIR`.
 
 ---
 
@@ -151,7 +209,7 @@ ConfigurableReader/
 - [HtmlAgilityPack](https://github.com/zzzprojects/html-agility-pack) (MIT)
 - [DocumentFormat.OpenXml](https://github.com/dotnet/Open-XML-SDK) (MIT)
 - [Markdig](https://github.com/xoofx/markdig) (BSD-2-Clause)
-- [Shouldly](https://github.com/shouldly/shouldly) (Test assertion library)
+- [Shouldly](https://github.com/shouldly/shouldly) & [Moq](https://github.com/devlooped/moq) (tests only)
 
 ---
 
